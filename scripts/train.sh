@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Default 3B-token single-GPU recipe, initialized from scratch. Pass --resume PATH to continue a checkpoint.
+# Default 3B-token single-GPU recipe, initialized from scratch.
+# Pass --sampled-softmax pr360|off to toggle sampled softmax and --resume PATH to continue a checkpoint.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 python_bin="${PYTHON:-$PWD/.venv/bin/python}"
@@ -10,6 +11,7 @@ stage1_tokens="${STAGE1_TOKENS:-2100000000}"
 decay_tokens="${DECAY_TOKENS:-900000000}"
 mix_start_tokens="${MIX_START_TOKENS:-1500000000}"
 warmup_tokens="${WARMUP_TOKENS:-10000000}"
+sampled_softmax="${SAMPLED_SOFTMAX:-pr360}"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
 export TORCHINDUCTOR_COMPILE_THREADS="${TORCHINDUCTOR_COMPILE_THREADS:-4}"
 export PYTHONUNBUFFERED=1
@@ -18,18 +20,46 @@ mkdir -p "$out_dir"
 exec 9>"$out_dir/job.lock"
 flock -n 9 || { echo "A job already owns $out_dir" >&2; exit 1; }
 resume=0
-if (( $# > 0 )); then
-  if (( $# == 2 )) && [[ "$1" == --resume ]]; then
-    resume=1
-    [[ -f "$2" ]] || { echo "Checkpoint not found: $2" >&2; exit 1; }
-  elif (( $# == 1 )) && [[ "$1" == --resume=* ]]; then
-    resume=1
-    [[ -f "${1#--resume=}" ]] || { echo "Checkpoint not found: ${1#--resume=}" >&2; exit 1; }
-  else
-    echo "Usage: GPU_ID=0 OUT_DIR=runs/my_run bash scripts/train.sh [--resume CHECKPOINT]" >&2
+resume_args=()
+usage="Usage: GPU_ID=0 OUT_DIR=runs/my_run bash scripts/train.sh [--sampled-softmax pr360|off] [--resume CHECKPOINT]"
+while (( $# > 0 )); do
+  case "$1" in
+    --resume)
+      (( $# >= 2 )) || { echo "$usage" >&2; exit 2; }
+      resume=1
+      [[ -f "$2" ]] || { echo "Checkpoint not found: $2" >&2; exit 1; }
+      resume_args=(--resume "$2")
+      shift 2
+      ;;
+    --resume=*)
+      resume=1
+      ckpt="${1#--resume=}"
+      [[ -f "$ckpt" ]] || { echo "Checkpoint not found: $ckpt" >&2; exit 1; }
+      resume_args=("$1")
+      shift
+      ;;
+    --sampled-softmax)
+      (( $# >= 2 )) || { echo "$usage" >&2; exit 2; }
+      sampled_softmax="$2"
+      shift 2
+      ;;
+    --sampled-softmax=*)
+      sampled_softmax="${1#--sampled-softmax=}"
+      shift
+      ;;
+    *)
+      echo "$usage" >&2
+      exit 2
+      ;;
+  esac
+done
+case "$sampled_softmax" in
+  pr360|off) ;;
+  *)
+    echo "Invalid --sampled-softmax value: $sampled_softmax (expected 'pr360' or 'off')" >&2
     exit 2
-  fi
-fi
+    ;;
+esac
 if (( ! resume )) && [[ -e "$out_dir/metrics.jsonl" || -e "$out_dir/latest.pt" ]]; then
   echo "Output directory already contains training. Use OUT_DIR for a fresh run or --resume PATH." >&2
   exit 1
@@ -59,14 +89,18 @@ while [[ -n "$(nvidia-smi -i "$gpu_id" --query-compute-apps=pid --format=csv,noh
   sleep 60
 done
 printf '%s\n' training >"$out_dir/status"
+sampled_softmax_args=(--sampled-softmax "$sampled_softmax")
+if [[ "$sampled_softmax" == "pr360" ]]; then
+  sampled_softmax_args+=(--full-softmax-at-decay)
+fi
 "$python_bin" -u train.py --data-dir "$data_dir" --out-dir "$out_dir" \
   --stage1-tokens "$stage1_tokens" --decay-tokens "$decay_tokens" \
   --mix-start-tokens "$mix_start_tokens" \
   --micro-batch 20 --grad-accum 4 --seq-len 2048 \
   --lr 6e-4 --muon-lr 8e-4 --warmup-tokens "$warmup_tokens" \
   --attn flash --loss-backend liger --dtype bf16 \
-  --sampled-softmax pr360 --full-softmax-at-decay \
+  "${sampled_softmax_args[@]}" \
   --compile --compile-mode max-autotune-no-cudagraphs \
   --log-interval 10 --eval-interval 250 --eval-sequences 128 --save-interval 1000 --seed 1337 \
-  "$@" 2>&1 | tee -a "$out_dir/train.log"
+  ${resume_args[@]+"${resume_args[@]}"} 2>&1 | tee -a "$out_dir/train.log"
 printf '%s\n' complete >"$out_dir/status"

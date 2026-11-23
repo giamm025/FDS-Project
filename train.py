@@ -159,6 +159,12 @@ def parse_args():
     p.add_argument("--micro-batch", type=int, default=20)
     p.add_argument("--grad-accum", type=int, default=4)
     p.add_argument("--seq-len", type=int, default=2048)
+    p.add_argument(
+        "--local-window",
+        type=int,
+        default=256,
+        help="Sliding-window size for local attention layers (default: 256)",
+    )
 
     # Muon hidden matrices and auxiliary AdamW use independent peak rates.
     p.add_argument("--lr", type=float, default=6e-4)
@@ -525,8 +531,17 @@ def main():
         cfg = MiniPLEConfig.from_checkpoint(ckpt["model_config"])
         if cfg.vocab_size != vocab_size or cfg.max_seq_len != args.seq_len:
             raise ValueError("Resume vocabulary/context mismatch; keep data and --seq-len unchanged")
+        if cfg.local_window != args.local_window:
+            raise ValueError(
+                f"Resume local_window mismatch: checkpoint={cfg.local_window}, current={args.local_window}. "
+                "Keep --local-window unchanged when resuming."
+            )
     else:
-        cfg = MiniPLEConfig(vocab_size=vocab_size, max_seq_len=args.seq_len)
+        cfg = MiniPLEConfig(
+            vocab_size=vocab_size,
+            max_seq_len=args.seq_len,
+            local_window=args.local_window,
+        )
     cfg.attn_backend = args.attn
     cfg.loss_backend = args.loss_backend
     cfg.gradient_checkpointing = args.grad_checkpointing

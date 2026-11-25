@@ -414,27 +414,39 @@ def main(
     grad_checkpointing: bool = False,
     run_benchmarks: bool = True,
     run_position_buckets: bool = True,
+    spawn: bool = False,
 ) -> None:
-    """Entry point for Modal CLI (`modal run --detach modal_run.py ...`)."""
+    """Entry point for Modal CLI.
+
+    Use `modal run --detach modal_run.py --spawn ...` for long jobs so the
+    local terminal exits immediately and you can safely turn off your PC.
+    """
     if action == "prepare":
-        prepare_data_cpu.remote(pilot=pilot)
+        fn, kwargs = prepare_data_cpu, {"pilot": pilot}
     elif action == "train":
-        train_on_l4.remote(
-            run_name=run_name,
-            ffn_type=ffn_type,
-            d_ff=d_ff,
-            local_window=local_window,
-            global_rope_fraction=global_rope_fraction,
-            seed=seed,
-            resume=resume,
-            pilot=pilot,
-            grad_checkpointing=grad_checkpointing,
-        )
+        fn, kwargs = train_on_l4, {
+            "run_name": run_name,
+            "ffn_type": ffn_type,
+            "d_ff": d_ff,
+            "local_window": local_window,
+            "global_rope_fraction": global_rope_fraction,
+            "seed": seed,
+            "resume": resume,
+            "pilot": pilot,
+            "grad_checkpointing": grad_checkpointing,
+        }
     elif action == "eval":
-        evaluate_on_l4.remote(
-            run_name=run_name,
-            run_benchmarks=run_benchmarks,
-            run_position_buckets=run_position_buckets,
-        )
+        fn, kwargs = evaluate_on_l4, {
+            "run_name": run_name,
+            "run_benchmarks": run_benchmarks,
+            "run_position_buckets": run_position_buckets,
+        }
     else:
         raise ValueError(f"Unknown --action {action!r}; expected one of: prepare, train, eval")
+
+    if spawn:
+        call = fn.spawn(**kwargs)
+        print(f"Spawned {action} job: {call.object_id}", flush=True)
+        print("Safe to close this terminal / turn off your PC (when launched with --detach).", flush=True)
+    else:
+        fn.remote(**kwargs)

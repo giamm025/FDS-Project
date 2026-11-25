@@ -5,7 +5,7 @@
 
 - One-sentence research question: Does changing only the final learning-rate decay, in the cooldown phase, lower the validation loss (CE)?
 
-- Hypothesis and mechanism: In the baseline, the learning rate starts decreasing linearly only in the last 5,493 updates (the cooldown phase, the last 30% of the training). Our idea is to modify the learning rate in this final phase to lower the validation cross entropy:
+- Hypothesis and mechanism: In the baseline, the learning rate starts decreasing linearly only in the last 5,493 updates (the cooldown phase, the last 30% of the training). Our idea is to modify the learning rate in this final phase to lower the validation cross entropy. Let `frac = (step − 12.817) / (5.493 − 1)`:
   - control: `1 − frac`
   - H1 - Cosine: `0.5 · (1 + cos(π · frac))` lowers the CE
   - H2 - Sqrt: `1 − √frac` lowers the CE
@@ -31,7 +31,7 @@
 
 - Pilot, correctness check, and ablation:
     - Pilot: a replica of the control cooldown checks that resuming reproduces the control curve and estimates run-to-run noise.
-    - Correctness Check* `tests/test_decay_shape.py` shows that the `linear` option is bit-identical to the original `wsd_lr` for all 18,310 updates, that all shapes equal 1.0 at update 12,817, reach 0 at the last update, and decrease monotonically. We also compare the LR recorded in `metrics.jsonl` at 25/50/75% of the cooldown with the formula and check that each branch log records its `decay_shape` and resume checkpoint.
+    - Correctness Check: `tests/test_decay_shape.py` shows that the `linear` option is bit-identical to the original `wsd_lr` for all 18,310 updates, that all shapes equal 1.0 at update 12,817, reach 0 at the last update, and decrease monotonically. We also compare the LR recorded in `metrics.jsonl` at 25/50/75% of the cooldown with the formula and check that each branch log records its `decay_shape` and resume checkpoint.
     - Ablation: the main modification is the cosine cooldown (H1); the 1−√ cooldown (H2) varies the shape profile while keeping the same endpoints.
 
 - Stopping conditions and target-checkpoint saving: Every run trains to exactly update 18,310; there is no target-based early stopping in Track A.

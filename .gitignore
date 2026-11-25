@@ -1,6 +1,7 @@
 # Student-generated environments, data, checkpoints, and runs.
 .venv/
 .venv-wsl/
+.venv-modal/
 __pycache__/
 *.py[cod]
 .pytest_cache/

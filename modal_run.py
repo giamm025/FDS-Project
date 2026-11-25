@@ -414,27 +414,85 @@ def main(
     grad_checkpointing: bool = False,
     run_benchmarks: bool = True,
     run_position_buckets: bool = True,
+    spawn: bool = False,
 ) -> None:
-    """Entry point for Modal CLI (`modal run --detach modal_run.py ...`)."""
+    """Entry point for Modal CLI.
+
+    Use `modal run --detach modal_run.py --spawn ...` for long jobs so the
+    local terminal exits immediately and you can safely turn off your PC.
+    """
     if action == "prepare":
-        prepare_data_cpu.remote(pilot=pilot)
+        fn, kwargs = prepare_data_cpu, {"pilot": pilot}
     elif action == "train":
-        train_on_l4.remote(
-            run_name=run_name,
-            ffn_type=ffn_type,
-            d_ff=d_ff,
-            local_window=local_window,
-            global_rope_fraction=global_rope_fraction,
-            seed=seed,
-            resume=resume,
-            pilot=pilot,
-            grad_checkpointing=grad_checkpointing,
-        )
+        fn, kwargs = train_on_l4, {
+            "run_name": run_name,
+            "ffn_type": ffn_type,
+            "d_ff": d_ff,
+            "local_window": local_window,
+            "global_rope_fraction": global_rope_fraction,
+            "seed": seed,
+            "resume": resume,
+            "pilot": pilot,
+            "grad_checkpointing": grad_checkpointing,
+        }
     elif action == "eval":
-        evaluate_on_l4.remote(
-            run_name=run_name,
-            run_benchmarks=run_benchmarks,
-            run_position_buckets=run_position_buckets,
-        )
+        fn, kwargs = evaluate_on_l4, {
+            "run_name": run_name,
+            "run_benchmarks": run_benchmarks,
+            "run_position_buckets": run_position_buckets,
+        }
     else:
         raise ValueError(f"Unknown --action {action!r}; expected one of: prepare, train, eval")
+
+    if spawn:
+        deployed_fn = modal.Function.from_name(APP_NAME, fn.info.function_name)
+        call = deployed_fn.spawn(**kwargs)
+        print(f"Spawned {action} job on deployed app '{APP_NAME}': {call.object_id}", flush=True)
+        print("Safe to close this terminal / turn off your PC.", flush=True)
+    else:
+        fn.remote(**kwargs)
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Spawn a deployed Modal job and exit immediately.")
+    parser.add_argument("--action", choices=["prepare", "train", "eval"], default="train")
+    parser.add_argument("--run-name", default="track_a_partial_rope50")
+    parser.add_argument("--ffn-type", default="relu2")
+    parser.add_argument("--d-ff", type=int, default=0)
+    parser.add_argument("--local-window", type=int, default=256)
+    parser.add_argument("--global-rope-fraction", type=float, default=0.0)
+    parser.add_argument("--seed", type=int, default=1337)
+    parser.add_argument("--resume", default="")
+    parser.add_argument("--pilot", action="store_true")
+    parser.add_argument("--grad-checkpointing", action="store_true")
+    parser.add_argument("--no-benchmarks", action="store_true")
+    parser.add_argument("--no-position-buckets", action="store_true")
+    cli_args = parser.parse_args()
+
+    if cli_args.action == "prepare":
+        fn_name, kwargs = "prepare_data_cpu", {"pilot": cli_args.pilot}
+    elif cli_args.action == "train":
+        fn_name, kwargs = "train_on_l4", {
+            "run_name": cli_args.run_name,
+            "ffn_type": cli_args.ffn_type,
+            "d_ff": cli_args.d_ff,
+            "local_window": cli_args.local_window,
+            "global_rope_fraction": cli_args.global_rope_fraction,
+            "seed": cli_args.seed,
+            "resume": cli_args.resume,
+            "pilot": cli_args.pilot,
+            "grad_checkpointing": cli_args.grad_checkpointing,
+        }
+    else:
+        fn_name, kwargs = "evaluate_on_l4", {
+            "run_name": cli_args.run_name,
+            "run_benchmarks": not cli_args.no_benchmarks,
+            "run_position_buckets": not cli_args.no_position_buckets,
+        }
+
+    deployed = modal.Function.from_name(APP_NAME, fn_name)
+    call = deployed.spawn(**kwargs)
+    print(f"Spawned {cli_args.action} job ({fn_name}): {call.object_id}", flush=True)
+    print("Safe to close this terminal / turn off your PC.", flush=True)

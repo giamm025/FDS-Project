@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Default 3B-token single-GPU recipe, initialized from scratch.
-# Pass --sampled-softmax pr360|off, --local-window N, --ffn-type relu2|swiglu|reglu2, --d-ff N, and --resume PATH as needed.
+# Pass --sampled-softmax pr360|off, --local-window N, --global-rope-fraction F, --ffn-type relu2|swiglu|reglu2, --d-ff N, and --resume PATH as needed.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 python_bin="${PYTHON:-$PWD/.venv/bin/python}"
@@ -13,6 +13,7 @@ mix_start_tokens="${MIX_START_TOKENS:-1500000000}"
 warmup_tokens="${WARMUP_TOKENS:-10000000}"
 sampled_softmax="${SAMPLED_SOFTMAX:-pr360}"
 local_window="${LOCAL_WINDOW:-256}"
+global_rope_fraction="${GLOBAL_ROPE_FRACTION:-0.0}"
 ffn_type="${FFN_TYPE:-relu2}"
 d_ff="${D_FF:-}"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
@@ -24,7 +25,7 @@ exec 9>"$out_dir/job.lock"
 flock -n 9 || { echo "A job already owns $out_dir" >&2; exit 1; }
 resume=0
 resume_args=()
-usage="Usage: GPU_ID=0 OUT_DIR=runs/my_run bash scripts/train.sh [--sampled-softmax pr360|off] [--local-window N] [--ffn-type relu2|swiglu|reglu2] [--d-ff N] [--resume CHECKPOINT]"
+usage="Usage: GPU_ID=0 OUT_DIR=runs/my_run bash scripts/train.sh [--sampled-softmax pr360|off] [--local-window N] [--global-rope-fraction F] [--ffn-type relu2|swiglu|reglu2] [--d-ff N] [--resume CHECKPOINT]"
 while (( $# > 0 )); do
   case "$1" in
     --resume)
@@ -57,6 +58,15 @@ while (( $# > 0 )); do
       ;;
     --local-window=*)
       local_window="${1#--local-window=}"
+      shift
+      ;;
+    --global-rope-fraction)
+      (( $# >= 2 )) || { echo "$usage" >&2; exit 2; }
+      global_rope_fraction="$2"
+      shift 2
+      ;;
+    --global-rope-fraction=*)
+      global_rope_fraction="${1#--global-rope-fraction=}"
       shift
       ;;
     --ffn-type)
@@ -92,6 +102,10 @@ case "$sampled_softmax" in
 esac
 if [[ ! "$local_window" =~ ^[1-9][0-9]*$ ]]; then
   echo "Invalid --local-window value: $local_window (expected a positive integer)" >&2
+  exit 2
+fi
+if [[ ! "$global_rope_fraction" =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]]; then
+  echo "Invalid --global-rope-fraction value: $global_rope_fraction (expected a float in [0.0, 1.0])" >&2
   exit 2
 fi
 case "$ffn_type" in
@@ -149,6 +163,7 @@ fi
   --stage1-tokens "$stage1_tokens" --decay-tokens "$decay_tokens" \
   --mix-start-tokens "$mix_start_tokens" \
   --micro-batch 20 --grad-accum 4 --seq-len 2048 --local-window "$local_window" \
+  --global-rope-fraction "$global_rope_fraction" \
   --ffn-type "$ffn_type" --d-ff "$d_ff" \
   --lr 6e-4 --muon-lr 8e-4 --warmup-tokens "$warmup_tokens" \
   --attn flash --loss-backend liger --dtype bf16 \

@@ -166,6 +166,12 @@ def parse_args():
         help="Sliding-window size for local attention layers (default: 256)",
     )
     p.add_argument(
+        "--global-rope-fraction",
+        type=float,
+        default=0.0,
+        help="Fraction of head_dim rotated by RoPE on global layers: 0.0=NoPE (baseline), 0.5=Partial RoPE (Exp 2), 1.0=Full RoPE",
+    )
+    p.add_argument(
         "--ffn-type",
         choices=["relu2", "swiglu", "reglu2"],
         default="relu2",
@@ -514,6 +520,7 @@ def validate_resume_model_config(
     local_window: int,
     ffn_type: str,
     d_ff: int,
+    global_rope_fraction: float = 0.0,
 ) -> None:
     if cfg.vocab_size != vocab_size or cfg.max_seq_len != seq_len:
         raise ValueError("Resume vocabulary/context mismatch; keep data and --seq-len unchanged")
@@ -531,6 +538,11 @@ def validate_resume_model_config(
         raise ValueError(
             f"Resume d_ff mismatch: checkpoint={cfg.d_ff}, current={d_ff}. "
             "Keep --d-ff unchanged when resuming."
+        )
+    if not math.isclose(cfg.global_rope_fraction, global_rope_fraction, rel_tol=0.0, abs_tol=1e-9):
+        raise ValueError(
+            f"Resume global_rope_fraction mismatch: checkpoint={cfg.global_rope_fraction}, "
+            f"current={global_rope_fraction}. Keep --global-rope-fraction unchanged when resuming."
         )
 
 
@@ -592,6 +604,7 @@ def main():
             local_window=args.local_window,
             ffn_type=args.ffn_type,
             d_ff=args.d_ff,
+            global_rope_fraction=args.global_rope_fraction,
         )
     else:
         cfg = MiniPLEConfig(
@@ -600,6 +613,7 @@ def main():
             local_window=args.local_window,
             ffn_type=args.ffn_type,
             d_ff=args.d_ff,
+            global_rope_fraction=args.global_rope_fraction,
         )
     cfg.attn_backend = args.attn
     cfg.loss_backend = args.loss_backend
@@ -612,7 +626,14 @@ def main():
         f"({raw_model.num_parameters()/1e6:.3f}M)"
     )
     print(f"ffn architecture: type={cfg.ffn_type}; d_ff={cfg.d_ff}")
-    print(f"position encoding: local=RoPE; global={'NoPE' if cfg.global_nope else 'RoPE'}")
+    global_rotary_dim = cfg.global_rotary_dim()
+    if global_rotary_dim == 0:
+        global_pos = "NoPE"
+    elif global_rotary_dim == cfg.head_dim:
+        global_pos = f"RoPE ({global_rotary_dim}/{cfg.head_dim})"
+    else:
+        global_pos = f"PartialRoPE ({global_rotary_dim}/{cfg.head_dim}, {cfg.global_rope_fraction:.0%})"
+    print(f"position encoding: local=RoPE ({cfg.head_dim}/{cfg.head_dim}); global={global_pos}")
     print(f"attention layout: {cfg.attention_pattern}")
     print(f"attention windows: local={cfg.local_window}; global/context={cfg.max_seq_len}")
     print(f"learned attention sinks: {cfg.n_layers * cfg.n_heads} (one logit per head)")

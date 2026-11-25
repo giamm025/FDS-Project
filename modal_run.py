@@ -1,20 +1,25 @@
-"""Modal wrapper for MiniPLE Experiment 1 (Iso-Parameter SwiGLU FFN) on L4 GPU + 4 CPU cores.
+"""Modal wrapper for MiniPLE Track A experiments on L4 GPU + 4 CPU cores.
+
+Supports both:
+- Experiment 1: Iso-Parameter SwiGLU FFN (`--ffn-type swiglu --d-ff 2048`, plus `--ffn-type reglu2` ablation)
+- Experiment 2: Partial RoPE on Global Layers (`--global-rope-fraction 0.5`, plus `1.0` full-RoPE ablation)
+- Matched Control: unchanged baseline (`--ffn-type relu2 --d-ff 3072 --global-rope-fraction 0.0`)
 
 Design goals (aligned with docs/PROTOCOL.md, AGENTS.md, and $30 free-credit budget):
 - Data preparation runs on CPU-only (4 cores, no GPU) to avoid paying for an idle L4.
 - Persistent Modal Volume ("miniple-storage", v2) stores prepared data, checkpoints,
-  logs, and torch.compile caches so runs can resume cleanly across 24h timeouts.
+  logs, and torch.compile caches so runs share data and resume cleanly across 24h timeouts.
 - Training and evaluation run on 1x NVIDIA L4 (24 GB VRAM) + 4 physical CPU cores.
-- Supports a bounded 200-step pilot (--pilot) before committing to the full 3B scratch run.
+- Supports a bounded 200-step pilot (--pilot) before committing to a full 3B scratch run.
 
-Quickstart:
+Quickstart (Experiment 2 — Partial RoPE 50%):
   1. pip install modal && modal setup
   2. modal run --detach modal_run.py --action prepare --pilot
-  3. modal run --detach modal_run.py --action train --run-name pilot_swiglu --ffn-type swiglu --pilot
+  3. modal run --detach modal_run.py --action train --run-name pilot_partial_rope50 --global-rope-fraction 0.5 --pilot
   4. modal run --detach modal_run.py --action prepare
-  5. modal run --detach modal_run.py --action train --run-name track_a_swiglu_d2048 --ffn-type swiglu
-  6. modal run --detach modal_run.py --action eval --run-name track_a_swiglu_d2048
-  7. modal volume get miniple-storage runs/track_a_swiglu_d2048 ./runs/
+  5. modal run --detach modal_run.py --action train --run-name track_a_partial_rope50 --global-rope-fraction 0.5
+  6. modal run --detach modal_run.py --action eval --run-name track_a_partial_rope50
+  7. modal volume get miniple-storage runs/track_a_partial_rope50 ./runs/
 """
 
 from __future__ import annotations
@@ -26,7 +31,7 @@ import sys
 
 import modal
 
-APP_NAME = "miniple-exp1-swiglu"
+APP_NAME = "miniple-experiments"
 VOLUME_NAME = "miniple-storage"
 VOL_MOUNT = "/vol"
 WORKSPACE = "/workspace"
@@ -57,8 +62,34 @@ LOCAL_IGNORE = [
 app = modal.App(APP_NAME)
 volume = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True, version=2)
 
-# Matches scripts/install.sh (Python 3.12, PyTorch 2.8.0 cu128, datasets==5.0.1, Liger 0.8.4, FA 2.8.3.post1).
-base_image = (
+# Lightweight CPU image for data preparation (no flash-attn or liger-kernel needed).
+prep_image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .pip_install(
+        "torch==2.8.0",
+        index_url="https://download.pytorch.org/whl/cpu",
+    )
+    .pip_install(
+        "numpy>=1.26",
+        "tokenizers>=0.20",
+        "datasets==5.0.1",
+        "tqdm>=4.66",
+        "huggingface_hub>=0.24",
+        "matplotlib>=3.8",
+    )
+    .env(
+        {
+            "OMP_NUM_THREADS": "4",
+            "PYTHONUNBUFFERED": "1",
+            "HF_HOME": f"{VOL_MOUNT}/cache/hf",
+        }
+    )
+    .add_local_dir(".", remote_path=WORKSPACE, ignore=LOCAL_IGNORE)
+)
+
+# Full GPU image matching scripts/install.sh (Python 3.12, PyTorch 2.8.0 cu128, Liger 0.8.4, FA 2.8.3.post1).
+# Use explicit https://pypi.org/simple for --no-deps installs so Modal's local pip mirror doesn't time out.
+gpu_base_image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("build-essential", "git")
     .pip_install(
@@ -78,7 +109,7 @@ base_image = (
         "einops==0.8.2",
     )
     .run_commands(
-        "pip install --no-deps liger-kernel==0.8.4",
+        "pip install --no-deps --index-url https://pypi.org/simple liger-kernel==0.8.4",
         f"pip install --no-deps '{FLASH_ATTN_WHEEL}'",
     )
     .env(
@@ -91,10 +122,10 @@ base_image = (
             "TRITON_CACHE_DIR": f"{VOL_MOUNT}/cache/triton",
         }
     )
-    .add_local_dir(".", remote_path=WORKSPACE, ignore=LOCAL_IGNORE)
 )
 
-eval_image = base_image.pip_install(LM_EVAL_SPEC)
+base_image = gpu_base_image.add_local_dir(".", remote_path=WORKSPACE, ignore=LOCAL_IGNORE)
+eval_image = gpu_base_image.pip_install(LM_EVAL_SPEC).add_local_dir(".", remote_path=WORKSPACE, ignore=LOCAL_IGNORE)
 
 
 def _run_and_tee(cmd: list[str], log_path: Path, cwd: str = WORKSPACE, env: dict | None = None) -> None:
@@ -151,7 +182,7 @@ def _budget_for_mode(pilot: bool) -> dict[str, int | str]:
 
 
 @app.function(
-    image=base_image,
+    image=prep_image,
     cpu=4,
     memory=16384,
     timeout=21600,  # 6 hours max for CPU-only streaming data prep
@@ -209,9 +240,10 @@ def prepare_data_cpu(pilot: bool = False) -> None:
 )
 def train_on_l4(
     run_name: str,
-    ffn_type: str = "swiglu",
+    ffn_type: str = "relu2",
     d_ff: int = 0,
     local_window: int = 256,
+    global_rope_fraction: float = 0.0,
     seed: int = 1337,
     resume: str = "",
     pilot: bool = False,
@@ -275,6 +307,7 @@ def train_on_l4(
             "--grad-accum", "4",
             "--seq-len", "2048",
             "--local-window", str(local_window),
+            "--global-rope-fraction", str(global_rope_fraction),
             "--ffn-type", ffn_type,
             "--d-ff", str(resolved_d_ff),
             "--lr", "6e-4",
@@ -311,8 +344,13 @@ def train_on_l4(
     timeout=7200,  # 2 hours max
     volumes={VOL_MOUNT: volume},
 )
-def evaluate_on_l4(run_name: str, run_benchmarks: bool = True, batch_size: int = 8) -> None:
-    """Run official frozen validation CE check and optional 4-task zero-shot benchmarks."""
+def evaluate_on_l4(
+    run_name: str,
+    run_benchmarks: bool = True,
+    run_position_buckets: bool = True,
+    batch_size: int = 8,
+) -> None:
+    """Run official frozen validation CE check, per-position bucket CE, and optional 4-task benchmarks."""
     out_dir = Path(VOL_MOUNT) / "runs" / run_name
     ckpt = out_dir / "final_l3_mix.pt"
     if not ckpt.exists():
@@ -332,6 +370,19 @@ def evaluate_on_l4(run_name: str, run_benchmarks: bool = True, batch_size: int =
             ],
             log_path,
         )
+        if run_position_buckets:
+            _run_and_tee(
+                [
+                    sys.executable,
+                    "-u",
+                    "evaluate/position_bucket_ce.py",
+                    "--checkpoint", str(ckpt),
+                    "--data-dir", "baselines/validation",
+                    "--batch-size", "20",
+                    "--out", str(out_dir / "position_bucket_ce.json"),
+                ],
+                log_path,
+            )
         if run_benchmarks:
             _run_and_tee(
                 [
@@ -352,15 +403,17 @@ def evaluate_on_l4(run_name: str, run_benchmarks: bool = True, batch_size: int =
 @app.local_entrypoint()
 def main(
     action: str = "train",
-    run_name: str = "track_a_swiglu_d2048",
-    ffn_type: str = "swiglu",
+    run_name: str = "track_a_partial_rope50",
+    ffn_type: str = "relu2",
     d_ff: int = 0,
     local_window: int = 256,
+    global_rope_fraction: float = 0.0,
     seed: int = 1337,
     resume: str = "",
     pilot: bool = False,
     grad_checkpointing: bool = False,
     run_benchmarks: bool = True,
+    run_position_buckets: bool = True,
 ) -> None:
     """Entry point for Modal CLI (`modal run --detach modal_run.py ...`)."""
     if action == "prepare":
@@ -371,12 +424,17 @@ def main(
             ffn_type=ffn_type,
             d_ff=d_ff,
             local_window=local_window,
+            global_rope_fraction=global_rope_fraction,
             seed=seed,
             resume=resume,
             pilot=pilot,
             grad_checkpointing=grad_checkpointing,
         )
     elif action == "eval":
-        evaluate_on_l4.remote(run_name=run_name, run_benchmarks=run_benchmarks)
+        evaluate_on_l4.remote(
+            run_name=run_name,
+            run_benchmarks=run_benchmarks,
+            run_position_buckets=run_position_buckets,
+        )
     else:
         raise ValueError(f"Unknown --action {action!r}; expected one of: prepare, train, eval")

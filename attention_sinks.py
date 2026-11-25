@@ -96,15 +96,85 @@ def _flash_attention_cached_fake(q, k, v, key_cache, value_cache, lengths,
     return torch.empty_like(q), lse
 
 
+def _apply_interleaved_rope_at_positions(
+    x: torch.Tensor,
+    rotary_cos: torch.Tensor,
+    rotary_sin: torch.Tensor,
+    positions: torch.Tensor,
+) -> torch.Tensor:
+    """Apply interleaved (full or partial) RoPE to [B, T, H, D] using per-batch positions [B, T]."""
+    rotary_dim = rotary_cos.shape[-1] * 2
+    cos = rotary_cos[positions].to(device=x.device, dtype=x.dtype).unsqueeze(2)
+    sin = rotary_sin[positions].to(device=x.device, dtype=x.dtype).unsqueeze(2)
+    x_rot = x[..., :rotary_dim]
+    x_even = x_rot[..., 0::2]
+    x_odd = x_rot[..., 1::2]
+    y_even = x_even * cos - x_odd * sin
+    y_odd = x_even * sin + x_odd * cos
+    y_rot = torch.stack((y_even, y_odd), dim=-1).flatten(-2)
+    if rotary_dim == x.size(-1):
+        return y_rot
+    return torch.cat((y_rot, x[..., rotary_dim:]), dim=-1)
+
+
+def _sdpa_cached_attention_with_sink(
+    q: torch.Tensor,
+    k: torch.Tensor,
+    v: torch.Tensor,
+    key_cache: torch.Tensor,
+    value_cache: torch.Tensor,
+    lengths: torch.Tensor,
+    sink_logits: torch.Tensor,
+    window_left: int = -1,
+    rotary_cos: Optional[torch.Tensor] = None,
+    rotary_sin: Optional[torch.Tensor] = None,
+) -> torch.Tensor:
+    """Portable SDPA fallback for cached_attention_with_sink (CPU/non-FlashAttention)."""
+    b, t, h_q, d = q.shape
+    h_kv = k.shape[2]
+    kv_repeat = h_q // h_kv
+    offsets = torch.arange(t, device=q.device, dtype=torch.long)[None, :]
+    positions = lengths.to(dtype=torch.long)[:, None] + offsets  # [B, T]
+    if rotary_cos is not None and rotary_sin is not None:
+        q = _apply_interleaved_rope_at_positions(q, rotary_cos, rotary_sin, positions)
+        k = _apply_interleaved_rope_at_positions(k, rotary_cos, rotary_sin, positions)
+
+    outputs = []
+    for row in range(b):
+        start = int(lengths[row].item())
+        end = start + t
+        key_cache[row, start:end].copy_(k[row])
+        value_cache[row, start:end].copy_(v[row])
+        k_full = key_cache[row : row + 1, :end].transpose(1, 2).repeat_interleave(kv_repeat, dim=1)
+        v_full = value_cache[row : row + 1, :end].transpose(1, 2).repeat_interleave(kv_repeat, dim=1)
+        q_row = q[row : row + 1].transpose(1, 2)  # [1, Hq, T, D]
+
+        q_pos = torch.arange(start, end, device=q.device)[:, None]
+        k_pos = torch.arange(end, device=q.device)[None, :]
+        mask = k_pos <= q_pos
+        if window_left >= 0:
+            mask = mask & ((q_pos - k_pos) <= window_left)
+        out_row = sdpa_attention_with_sink(
+            q_row, k_full, v_full, sink_logits, mask=mask, dropout_p=0.0,
+        )
+        outputs.append(out_row.transpose(1, 2))
+    return torch.cat(outputs, dim=0)
+
+
 def cached_attention_with_sink(q, k, v, key_cache, value_cache, lengths,
                                sink_logits, window_left=-1, rotary_cos=None, rotary_sin=None):
     """Inference-only cache update, fused RoPE/attention, and sink normalization."""
-    out, lse = _flash_attention_cached(
-        q, k, v, key_cache, value_cache, lengths, rotary_cos, rotary_sin, window_left,
+    if FLASH_ATTN_AVAILABLE and q.is_cuda:
+        out, lse = _flash_attention_cached(
+            q, k, v, key_cache, value_cache, lengths, rotary_cos, rotary_sin, window_left,
+        )
+        total_lse = torch.logaddexp(lse, sink_logits.float()[None, :, None])
+        mass = torch.exp(lse - total_lse).transpose(1, 2).unsqueeze(-1)
+        return (out.float() * mass).to(q.dtype)
+    return _sdpa_cached_attention_with_sink(
+        q, k, v, key_cache, value_cache, lengths, sink_logits,
+        window_left=window_left, rotary_cos=rotary_cos, rotary_sin=rotary_sin,
     )
-    total_lse = torch.logaddexp(lse, sink_logits.float()[None, :, None])
-    mass = torch.exp(lse - total_lse).transpose(1, 2).unsqueeze(-1)
-    return (out.float() * mass).to(q.dtype)
 
 
 def sdpa_attention_with_sink(q, k, v, sink_logits, mask=None, dropout_p=0.0):

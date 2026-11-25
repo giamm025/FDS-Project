@@ -18,7 +18,7 @@ if torch.cuda.is_available():
     print(f"GPU: {torch.cuda.get_device_name(0)}")
     print(f"BF16: {torch.cuda.is_bf16_supported()}")
 print(f"Model: {cfg.n_layers} layers, {cfg.attention_pattern} layout, PLE {cfg.ple_dim}, FFN {cfg.ffn_type} (d_ff={cfg.d_ff})")
-print(f"Position encoding: local=RoPE; global={'NoPE' if cfg.global_nope else 'RoPE'}")
+print(f"Position encoding: local=RoPE ({cfg.head_dim}/{cfg.head_dim}); global={'NoPE' if cfg.global_rotary_dim() == 0 else f'RoPE ({cfg.global_rotary_dim()}/{cfg.head_dim})'}")
 print(f"Attention windows: local={cfg.local_window}; global/context={cfg.max_seq_len}")
 print(f"Learned attention sinks: {cfg.n_layers * cfg.n_heads} (one logit per head)")
 meta = load_metadata(data_dir)

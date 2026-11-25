@@ -35,6 +35,7 @@ class MiniPLEConfig:
     n_layers: int = 18
     d_model: int = 640
     d_ff: int = 3_072
+    ffn_type: str = "relu2"
 
     n_heads: int = 8
     n_kv_heads: int = 2
@@ -94,6 +95,8 @@ class MiniPLEConfig:
             raise ValueError("attention_pattern must contain one L or G per layer")
         if not isinstance(self.global_nope, bool):
             raise ValueError("global_nope must be a boolean")
+        if self.ffn_type not in {"relu2", "swiglu", "reglu2"}:
+            raise ValueError("ffn_type must be one of: relu2, swiglu, reglu2")
         if self.attn_backend not in {"auto", "flash", "sdpa"}:
             raise ValueError("attn_backend must be one of: auto, flash, sdpa")
         if self.loss_backend not in {"auto", "torch", "liger", "chunked"}:
@@ -236,6 +239,28 @@ class ReLU2MLP(nn.Module):
         return self.fc2(h)
 
 
+class SwiGLUMLP(nn.Module):
+    """Gated FFN with SiLU (SwiGLU) or squared ReLU (ReGLU^2) gating."""
+
+    def __init__(self, cfg: MiniPLEConfig):
+        super().__init__()
+        self.norm = nn.RMSNorm(cfg.d_model, eps=cfg.rms_eps)
+        self.w_gate = nn.Linear(cfg.d_model, cfg.d_ff, bias=False)
+        self.w_up = nn.Linear(cfg.d_model, cfg.d_ff, bias=False)
+        self.w_down = nn.Linear(cfg.d_ff, cfg.d_model, bias=False)
+        self.ffn_type = cfg.ffn_type
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        h = self.norm(x)
+        if self.ffn_type == "swiglu":
+            gate = F.silu(self.w_gate(h))
+        elif self.ffn_type == "reglu2":
+            gate = F.relu(self.w_gate(h)).square()
+        else:
+            raise ValueError(f"Unsupported gated ffn_type: {self.ffn_type}")
+        return self.w_down(gate * self.w_up(h))
+
+
 class PLEInjection(nn.Module):
     """Gemma-4-inspired gated injection of a layer-specific token embedding."""
 
@@ -257,7 +282,12 @@ class MiniPLEBlock(nn.Module):
     def __init__(self, cfg: MiniPLEConfig, is_local: bool):
         super().__init__()
         self.attn = GQAAttention(cfg, is_local=is_local)
-        self.mlp = ReLU2MLP(cfg)
+        if cfg.ffn_type == "relu2":
+            self.mlp = ReLU2MLP(cfg)
+        elif cfg.ffn_type in {"swiglu", "reglu2"}:
+            self.mlp = SwiGLUMLP(cfg)
+        else:
+            raise ValueError(f"Unsupported ffn_type: {cfg.ffn_type}")
         self.ple = PLEInjection(cfg)
 
     def forward(
@@ -332,7 +362,12 @@ class MiniPLE(nn.Module):
         # Residual branches start as identity paths, as in the speedrun-inspired recipe.
         for block in self.blocks:
             nn.init.zeros_(block.attn.out_proj.weight)
-            nn.init.zeros_(block.mlp.fc2.weight)
+            if isinstance(block.mlp, ReLU2MLP):
+                nn.init.zeros_(block.mlp.fc2.weight)
+            elif isinstance(block.mlp, SwiGLUMLP):
+                nn.init.zeros_(block.mlp.w_down.weight)
+            else:
+                raise TypeError(f"Unsupported MLP module for zero-init: {type(block.mlp).__name__}")
 
     def num_parameters(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)

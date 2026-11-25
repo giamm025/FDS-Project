@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Default 3B-token single-GPU recipe, initialized from scratch.
-# Pass --sampled-softmax pr360|off, --local-window N, and --resume PATH as needed.
+# Pass --sampled-softmax pr360|off, --local-window N, --ffn-type relu2|swiglu|reglu2, --d-ff N, and --resume PATH as needed.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 python_bin="${PYTHON:-$PWD/.venv/bin/python}"
@@ -13,6 +13,8 @@ mix_start_tokens="${MIX_START_TOKENS:-1500000000}"
 warmup_tokens="${WARMUP_TOKENS:-10000000}"
 sampled_softmax="${SAMPLED_SOFTMAX:-pr360}"
 local_window="${LOCAL_WINDOW:-256}"
+ffn_type="${FFN_TYPE:-relu2}"
+d_ff="${D_FF:-}"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
 export TORCHINDUCTOR_COMPILE_THREADS="${TORCHINDUCTOR_COMPILE_THREADS:-4}"
 export PYTHONUNBUFFERED=1
@@ -22,7 +24,7 @@ exec 9>"$out_dir/job.lock"
 flock -n 9 || { echo "A job already owns $out_dir" >&2; exit 1; }
 resume=0
 resume_args=()
-usage="Usage: GPU_ID=0 OUT_DIR=runs/my_run bash scripts/train.sh [--sampled-softmax pr360|off] [--local-window N] [--resume CHECKPOINT]"
+usage="Usage: GPU_ID=0 OUT_DIR=runs/my_run bash scripts/train.sh [--sampled-softmax pr360|off] [--local-window N] [--ffn-type relu2|swiglu|reglu2] [--d-ff N] [--resume CHECKPOINT]"
 while (( $# > 0 )); do
   case "$1" in
     --resume)
@@ -57,6 +59,24 @@ while (( $# > 0 )); do
       local_window="${1#--local-window=}"
       shift
       ;;
+    --ffn-type)
+      (( $# >= 2 )) || { echo "$usage" >&2; exit 2; }
+      ffn_type="$2"
+      shift 2
+      ;;
+    --ffn-type=*)
+      ffn_type="${1#--ffn-type=}"
+      shift
+      ;;
+    --d-ff)
+      (( $# >= 2 )) || { echo "$usage" >&2; exit 2; }
+      d_ff="$2"
+      shift 2
+      ;;
+    --d-ff=*)
+      d_ff="${1#--d-ff=}"
+      shift
+      ;;
     *)
       echo "$usage" >&2
       exit 2
@@ -72,6 +92,24 @@ case "$sampled_softmax" in
 esac
 if [[ ! "$local_window" =~ ^[1-9][0-9]*$ ]]; then
   echo "Invalid --local-window value: $local_window (expected a positive integer)" >&2
+  exit 2
+fi
+case "$ffn_type" in
+  relu2|swiglu|reglu2) ;;
+  *)
+    echo "Invalid --ffn-type value: $ffn_type (expected 'relu2', 'swiglu', or 'reglu2')" >&2
+    exit 2
+    ;;
+esac
+if [[ -z "$d_ff" ]]; then
+  if [[ "$ffn_type" == "relu2" ]]; then
+    d_ff=3072
+  else
+    d_ff=2048
+  fi
+fi
+if [[ ! "$d_ff" =~ ^[1-9][0-9]*$ ]]; then
+  echo "Invalid --d-ff value: $d_ff (expected a positive integer)" >&2
   exit 2
 fi
 if (( ! resume )) && [[ -e "$out_dir/metrics.jsonl" || -e "$out_dir/latest.pt" ]]; then
@@ -111,6 +149,7 @@ fi
   --stage1-tokens "$stage1_tokens" --decay-tokens "$decay_tokens" \
   --mix-start-tokens "$mix_start_tokens" \
   --micro-batch 20 --grad-accum 4 --seq-len 2048 --local-window "$local_window" \
+  --ffn-type "$ffn_type" --d-ff "$d_ff" \
   --lr 6e-4 --muon-lr 8e-4 --warmup-tokens "$warmup_tokens" \
   --attn flash --loss-backend liger --dtype bf16 \
   "${sampled_softmax_args[@]}" \

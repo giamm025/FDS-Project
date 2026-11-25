@@ -415,13 +415,20 @@ def main(
     run_benchmarks: bool = True,
     run_position_buckets: bool = True,
     spawn: bool = False,
+    spawn: bool = False,
 ) -> None:
     """Entry point for Modal CLI.
 
     Use `modal run --detach modal_run.py --spawn ...` for long jobs so the
     local terminal exits immediately and you can safely turn off your PC.
     """
+    """Entry point for Modal CLI.
+
+    Use `modal run --detach modal_run.py --spawn ...` for long jobs so the
+    local terminal exits immediately and you can safely turn off your PC.
+    """
     if action == "prepare":
+        fn, kwargs = prepare_data_cpu, {"pilot": pilot}
         fn, kwargs = prepare_data_cpu, {"pilot": pilot}
     elif action == "train":
         fn, kwargs = train_on_l4, {
@@ -435,7 +442,23 @@ def main(
             "pilot": pilot,
             "grad_checkpointing": grad_checkpointing,
         }
+        fn, kwargs = train_on_l4, {
+            "run_name": run_name,
+            "ffn_type": ffn_type,
+            "d_ff": d_ff,
+            "local_window": local_window,
+            "global_rope_fraction": global_rope_fraction,
+            "seed": seed,
+            "resume": resume,
+            "pilot": pilot,
+            "grad_checkpointing": grad_checkpointing,
+        }
     elif action == "eval":
+        fn, kwargs = evaluate_on_l4, {
+            "run_name": run_name,
+            "run_benchmarks": run_benchmarks,
+            "run_position_buckets": run_position_buckets,
+        }
         fn, kwargs = evaluate_on_l4, {
             "run_name": run_name,
             "run_benchmarks": run_benchmarks,

@@ -165,6 +165,18 @@ def parse_args():
         default=256,
         help="Sliding-window size for local attention layers (default: 256)",
     )
+    p.add_argument(
+        "--ffn-type",
+        choices=["relu2", "swiglu", "reglu2"],
+        default="relu2",
+        help="FFN architecture per block: 'relu2' (baseline), 'swiglu' (Exp 1), or 'reglu2' (gating ablation)",
+    )
+    p.add_argument(
+        "--d-ff",
+        type=int,
+        default=None,
+        help="FFN intermediate width (default: 3072 for relu2, 2048 for iso-parameter swiglu/reglu2)",
+    )
 
     # Muon hidden matrices and auxiliary AdamW use independent peak rates.
     p.add_argument("--lr", type=float, default=6e-4)
@@ -479,6 +491,49 @@ def restore_loader_states(state, stage1, decay_l3, decay_l2, val, sampled_builde
         sampled_builder.load_state_dict(state["sampled_softmax"])
 
 
+def default_d_ff(ffn_type: str) -> int:
+    """Return the iso-parameter FFN intermediate width for a given FFN type."""
+    if ffn_type == "relu2":
+        return 3072
+    if ffn_type in {"swiglu", "reglu2"}:
+        return 2048
+    raise ValueError(f"Unsupported ffn_type: {ffn_type}")
+
+
+def resolve_d_ff(ffn_type: str, d_ff: int | None) -> int:
+    resolved = default_d_ff(ffn_type) if d_ff is None else int(d_ff)
+    if resolved <= 0:
+        raise ValueError("--d-ff must be positive")
+    return resolved
+
+
+def validate_resume_model_config(
+    cfg: MiniPLEConfig,
+    vocab_size: int,
+    seq_len: int,
+    local_window: int,
+    ffn_type: str,
+    d_ff: int,
+) -> None:
+    if cfg.vocab_size != vocab_size or cfg.max_seq_len != seq_len:
+        raise ValueError("Resume vocabulary/context mismatch; keep data and --seq-len unchanged")
+    if cfg.local_window != local_window:
+        raise ValueError(
+            f"Resume local_window mismatch: checkpoint={cfg.local_window}, current={local_window}. "
+            "Keep --local-window unchanged when resuming."
+        )
+    if cfg.ffn_type != ffn_type:
+        raise ValueError(
+            f"Resume ffn_type mismatch: checkpoint={cfg.ffn_type}, current={ffn_type}. "
+            "Keep --ffn-type unchanged when resuming."
+        )
+    if cfg.d_ff != d_ff:
+        raise ValueError(
+            f"Resume d_ff mismatch: checkpoint={cfg.d_ff}, current={d_ff}. "
+            "Keep --d-ff unchanged when resuming."
+        )
+
+
 def log_metrics(out_dir: Path, event: str, **values) -> None:
     """Append one durable, machine-readable record at existing logging points."""
     record = {"time_unix": time.time(), "event": event, **values}
@@ -497,6 +552,7 @@ def main():
                  "log_interval", "ce_chunk_size"):
         if getattr(args, name) <= 0:
             raise ValueError(f"--{name.replace('_', '-')} must be positive")
+    args.d_ff = resolve_d_ff(args.ffn_type, args.d_ff)
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     random.seed(args.seed)
@@ -529,18 +585,21 @@ def main():
         if ckpt.get("optimizer", {}).get("muon_version") != 1:
             raise ValueError("Resume requires a MuonAdamW v1 checkpoint")
         cfg = MiniPLEConfig.from_checkpoint(ckpt["model_config"])
-        if cfg.vocab_size != vocab_size or cfg.max_seq_len != args.seq_len:
-            raise ValueError("Resume vocabulary/context mismatch; keep data and --seq-len unchanged")
-        if cfg.local_window != args.local_window:
-            raise ValueError(
-                f"Resume local_window mismatch: checkpoint={cfg.local_window}, current={args.local_window}. "
-                "Keep --local-window unchanged when resuming."
-            )
+        validate_resume_model_config(
+            cfg,
+            vocab_size=vocab_size,
+            seq_len=args.seq_len,
+            local_window=args.local_window,
+            ffn_type=args.ffn_type,
+            d_ff=args.d_ff,
+        )
     else:
         cfg = MiniPLEConfig(
             vocab_size=vocab_size,
             max_seq_len=args.seq_len,
             local_window=args.local_window,
+            ffn_type=args.ffn_type,
+            d_ff=args.d_ff,
         )
     cfg.attn_backend = args.attn
     cfg.loss_backend = args.loss_backend
@@ -552,6 +611,7 @@ def main():
         f"trainable parameters: {raw_model.num_parameters():,} "
         f"({raw_model.num_parameters()/1e6:.3f}M)"
     )
+    print(f"ffn architecture: type={cfg.ffn_type}; d_ff={cfg.d_ff}")
     print(f"position encoding: local=RoPE; global={'NoPE' if cfg.global_nope else 'RoPE'}")
     print(f"attention layout: {cfg.attention_pattern}")
     print(f"attention windows: local={cfg.local_window}; global/context={cfg.max_seq_len}")

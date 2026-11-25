@@ -4,11 +4,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-RUNS = {
-    "controllo (lineare)": "runs/pilot_5070ti",
-    "coseno": "runs/cooldown_cosine",
-    "radice quadrata": "runs/cooldown_sqrt",
-}
+RUNS_DIR = Path(__file__).resolve().parent.parent / "runs"
+OUTPUT_DIR = Path(__file__).resolve().parent / "output"
+RUNS = {path.parent.name: path.parent for path in sorted(RUNS_DIR.glob("*/metrics.jsonl"))}
 STAGE1, TOTAL, TOK_PER_STEP = 12817, 18310, 163840
 EXPECTED = {"lineare": (0.75, 0.50, 0.25), "cosine": (0.854, 0.50, 0.146), "sqrt": (0.50, 0.293, 0.134)}
 
@@ -25,9 +23,18 @@ curves = {}
 for name, path in RUNS.items():
     rows = load(path)
     starts = [r for r in rows if r["event"] == "start"]
+    if not starts:
+        print(f"Salto {path}: manca l'evento start")
+        continue
     args = starts[-1]["args"]
     # se il run è stato ripreso, uno step può comparire due volte: teniamo l'ultima
     curves[name] = {r["step"]: r["loss"] for r in rows if r["event"] == "validation"}
+    if not curves[name]:
+        print(f"Salto {path}: nessuna validazione")
+        del curves[name]
+        continue
+    if starts[-1]["schedule"]["tokens_per_step"] != TOK_PER_STEP:
+        raise ValueError(f"{path}: tokens per step incompatibili con il confronto")
     print(f"\n=== {name} ({path}) ===")
     print("eventi 'start':", len(starts), "(>1 = run ripreso)")
     print("ripreso da:", starts[-1].get("resume"), "| partito dallo step:", starts[-1]["step"])
@@ -47,20 +54,20 @@ for name, path in RUNS.items():
 print("\nAttesi: lineare 0.75/0.5/0.25 | coseno 0.854/0.5/0.146 | sqrt 0.5/0.293/0.134")
 
 # Tabella di confronto (differenza negativa = candidato migliore)
-names = list(RUNS)
-ctrl = curves[names[0]]
-steps = sorted(s for s in ctrl if s >= STAGE1 and (s % 1000 == 0 or s == TOTAL))
-print("\nstep   | " + " | ".join(names) + " | Δ coseno | Δ sqrt")
+names = list(curves)
+if not names:
+    raise SystemExit(f"Nessuna curva di validazione trovata in {RUNS_DIR}")
+steps = sorted(s for s in set().union(*(set(c) for c in curves.values()))
+               if s >= STAGE1 and (s % 1000 == 0 or s == TOTAL))
+print("\nstep   | " + " | ".join(names))
 for s in steps:
-    vals = [curves[n].get(s) for n in names]
-    if None in vals:
-        continue
-    print(f"{s:6d} | " + " | ".join(f"{v:.4f}" for v in vals) +
-          f" | {vals[1]-vals[0]:+.4f} | {vals[2]-vals[0]:+.4f}")
+    vals = [f"{curves[n][s]:.4f}" if s in curves[n] else "—" for n in names]
+    print(f"{s:6d} | " + " | ".join(vals))
 
 # CSV completo + grafico
 all_steps = sorted(set().union(*[set(c) for c in curves.values()]))
-with open("runs/confronto_cooldown.csv", "w", newline="") as f:
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+with (OUTPUT_DIR / "confronto_cooldown.csv").open("w", newline="") as f:
     w = csv.writer(f)
     w.writerow(["step", "tokens"] + names)
     for s in all_steps:
@@ -76,5 +83,5 @@ for ax, zoom in zip(axes, (False, True)):
            title="Curva completa" if not zoom else "Zoom sul cooldown")
     ax.grid(alpha=.25)
     ax.legend()
-fig.savefig("runs/confronto_cooldown.png", dpi=150)
-print("\nSalvati runs/confronto_cooldown.csv e runs/confronto_cooldown.png")
+fig.savefig(OUTPUT_DIR / "confronto_cooldown.png", dpi=150)
+print(f"\nSalvati {OUTPUT_DIR / 'confronto_cooldown.csv'} e {OUTPUT_DIR / 'confronto_cooldown.png'}")

@@ -199,8 +199,8 @@ def _budget_for_mode(pilot: bool, horizon_lr_pilot: bool = False) -> dict[str, i
 
 @app.function(
     image=prep_image,
-    cpu=4,
-    memory=16384,
+    cpu=2,
+    memory=4096,
     timeout=21600,  # 6 hours max for CPU-only streaming data prep
     volumes={VOL_MOUNT: volume},
 )
@@ -249,8 +249,8 @@ def prepare_data_cpu(pilot: bool = False, horizon_lr_pilot: bool = False) -> Non
 @app.function(
     image=base_image,
     gpu="L4",
-    cpu=4,
-    memory=16384,
+    cpu=1,
+    memory=4096,
     timeout=86400,  # 24 hours max per Modal invocation; use --resume latest to continue if needed
     volumes={VOL_MOUNT: volume},
 )
@@ -359,8 +359,8 @@ def train_on_l4(
 @app.function(
     image=eval_image,
     gpu="L4",
-    cpu=4,
-    memory=16384,
+    cpu=1,
+    memory=4096,
     timeout=7200,  # 2 hours max
     volumes={VOL_MOUNT: volume},
 )

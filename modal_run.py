@@ -12,8 +12,7 @@ Design goals (aligned with docs/PROTOCOL.md, AGENTS.md, and $30 free-credit budg
 - Data preparation runs on CPU-only (2 cores, 4 GiB baseline, no GPU) to avoid paying for an idle GPU.
 - Persistent Modal Volume ("miniple-storage", v2) stores prepared data, checkpoints,
   logs, and torch.compile caches so runs share data and resume cleanly.
-- Training and evaluation default to 1x NVIDIA H100 (80 GB VRAM) + 1 CPU / 4 GiB baseline (bursts as needed),
-  measured at ~1.9h / ~$7.60 per full 3B run (2.4x cheaper and 11x faster than L4). Override with --gpu if needed.
+- Training and evaluation default to 1x NVIDIA H100 (80 GB VRAM) + 3 CPUs / 6 GiB RAM. Override the GPU with --gpu if needed.
 - Supports a bounded 200-step pilot (--pilot) and 1,500-step Horizon-LR pilot (--horizon-lr-pilot).
 
 Quickstart (Experiment 2 — Partial RoPE 50%):
@@ -59,8 +58,8 @@ MODAL_GPU_HOURLY_USD: dict[str, float] = {
 }
 MODAL_CPU_HOURLY_USD = 0.0473   # per physical core / hr
 MODAL_MEM_HOURLY_USD = 0.0080   # per GiB / hr
-EST_STEADY_CPU_CORES = 1.1
-EST_STEADY_MEM_GIB = 4.0
+EST_STEADY_CPU_CORES = 3.0
+EST_STEADY_MEM_GIB = 6.0
 DEFAULT_GPU = "H100"
 DEFAULT_BENCH_GPUS = "L4,A10,L40S,A100-40GB,H100"
 
@@ -275,8 +274,8 @@ def prepare_data_cpu(pilot: bool = False, horizon_lr_pilot: bool = False) -> Non
 @app.function(
     image=base_image,
     gpu=DEFAULT_GPU,
-    cpu=1,
-    memory=4096,
+    cpu=3,
+    memory=6144,
     timeout=86400,  # 24 hours max per Modal invocation; use --resume latest to continue if needed
     volumes={VOL_MOUNT: volume},
 )
@@ -527,8 +526,8 @@ def benchmark_gpus_seq(
 @app.function(
     image=eval_image,
     gpu=DEFAULT_GPU,
-    cpu=1,
-    memory=4096,
+    cpu=3,
+    memory=6144,
     timeout=7200,  # 2 hours max
     volumes={VOL_MOUNT: volume},
 )

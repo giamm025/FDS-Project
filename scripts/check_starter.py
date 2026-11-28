@@ -71,7 +71,7 @@ def main():
             file.chmod(0o755)
         env = dict(os.environ)
         for key in ("PYTHON", "OUT_DIR", "DATA_DIR", "STAGE1_TOKENS", "DECAY_TOKENS",
-                    "MIX_START_TOKENS", "WARMUP_TOKENS", "GPU_ID"):
+                    "MIX_START_TOKENS", "WARMUP_TOKENS", "GPU_ID", "LR", "MUON_LR"):
             env.pop(key, None)
         log = root / "calls.jsonl"
         gpu_log = root / "gpu_calls.log"
@@ -96,7 +96,7 @@ def main():
                     "--stage1-tokens": "2100000000", "--decay-tokens": "900000000",
                     "--mix-start-tokens": "1500000000", "--warmup-tokens": "10000000",
                     "--micro-batch": "20", "--grad-accum": "4", "--seq-len": "2048",
-                    "--seed": "1337"}
+                    "--seed": "1337", "--lr": "6e-4", "--muon-lr": "8e-4"}
         for flag, value in expected.items():
             assert train[train.index(flag) + 1] == value, (flag, train)
         assert "--resume" not in train and "--compile" in train
@@ -116,8 +116,21 @@ def main():
         data.mkdir(parents=True)
         metadata = data / "metadata.json"
         metadata.write_text("{}")
+        for flags, overrides, expected_peaks in (
+            (["--muon-lr", "2e-3"], {}, (6e-4, 2e-3)),
+            (["--lr=1.5e-3"], {"LR": "6e-4", "MUON_LR": "2e-3"}, (1.5e-3, 2e-3)),
+        ):
+            subprocess.run([*command, *flags], env=dict(env, OUT_DIR="runs/scaled", **overrides),
+                           check=True, capture_output=True, text=True)
+            argv = json.loads(log.read_text().splitlines()[-1])
+            assert tuple(float(argv[argv.index(flag) + 1]) for flag in ("--lr", "--muon-lr")) == expected_peaks
         before = len(log.read_text().splitlines())
         gpu_before = gpu_log.read_text()
+        for flag, value in (("--lr", "0"), ("--muon-lr", "nan")):
+            invalid = subprocess.run([*command, flag, value], env=dict(env, OUT_DIR="runs/invalid_lr"),
+                                     capture_output=True, text=True)
+            assert invalid.returncode == 2 and "learning rate" in invalid.stderr
+        assert len(log.read_text().splitlines()) == before and gpu_log.read_text() == gpu_before
         # Cached data must pass CPU validation before any GPU query or training call.
         failed = subprocess.run(command, env=dict(env, OUT_DIR="runs/invalid_data", MOCK_VALIDATE_EXIT="7"),
                                 capture_output=True, text=True)

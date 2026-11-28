@@ -1,6 +1,8 @@
 """Modal wrapper for MiniPLE Track A experiments on L4 GPU + 4 CPU cores.
 
-Supports both:
+Supported experiments:
+- Horizon-scaled peak learning rates (`--lr`, `--muon-lr`, and the 1,500-update `--horizon-lr-pilot`).
+  Matched launch commands are in proposals/PROPOSAL_HORIZON_LR.md.
 - Experiment 1: Iso-Parameter SwiGLU FFN (`--ffn-type swiglu --d-ff 2048`, plus `--ffn-type reglu2` ablation)
 - Experiment 2: Partial RoPE on Global Layers (`--global-rope-fraction 0.5`, plus `1.0` full-RoPE ablation)
 - Matched Control: unchanged baseline (`--ffn-type relu2 --d-ff 3072 --global-rope-fraction 0.0`)
@@ -24,6 +26,7 @@ Quickstart (Experiment 2 — Partial RoPE 50%):
 
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -158,7 +161,20 @@ def _resolve_d_ff(ffn_type: str, d_ff: int) -> int:
     return 3072 if ffn_type == "relu2" else 2048
 
 
-def _budget_for_mode(pilot: bool) -> dict[str, int | str]:
+def _budget_for_mode(pilot: bool, horizon_lr_pilot: bool = False) -> dict[str, int | str]:
+    if horizon_lr_pilot:
+        if pilot:
+            raise ValueError("Choose either --pilot (200 updates) or --horizon-lr-pilot (1,500 updates).")
+        # 714 L2-only + 286 stable mixed updates, followed by a 500-update cooldown.
+        return {
+            "data_subdir": "horizon_lr_1500",
+            "stage1_tokens": 163_840_000,
+            "mix_start_tokens": 116_981_760,
+            "decay_tokens": 81_920_000,
+            "warmup_tokens": 10_000_000,
+            "eval_interval": 250,
+            "save_interval": 1000,
+        }
     if pilot:
         # 200 updates (32,768,000 tokens): warmup 20, L2-only 100, stable-mix 50, cooldown 50.
         return {
@@ -188,9 +204,9 @@ def _budget_for_mode(pilot: bool) -> dict[str, int | str]:
     timeout=21600,  # 6 hours max for CPU-only streaming data prep
     volumes={VOL_MOUNT: volume},
 )
-def prepare_data_cpu(pilot: bool = False) -> None:
+def prepare_data_cpu(pilot: bool = False, horizon_lr_pilot: bool = False) -> None:
     """Reconstruct training data on CPU-only (no GPU cost) and verify against frozen references."""
-    cfg = _budget_for_mode(pilot)
+    cfg = _budget_for_mode(pilot, horizon_lr_pilot)
     data_dir = Path(VOL_MOUNT) / "data" / str(cfg["data_subdir"])
     log_path = data_dir / "prepare.log"
 
@@ -248,9 +264,12 @@ def train_on_l4(
     resume: str = "",
     pilot: bool = False,
     grad_checkpointing: bool = False,
+    lr: float = 6e-4,
+    muon_lr: float = 8e-4,
+    horizon_lr_pilot: bool = False,
 ) -> None:
     """Train MiniPLE on 1x NVIDIA L4 (24 GB) + 4 CPU cores with persistent checkpointing."""
-    cfg = _budget_for_mode(pilot)
+    cfg = _budget_for_mode(pilot, horizon_lr_pilot)
     resolved_d_ff = _resolve_d_ff(ffn_type, d_ff)
     data_dir = Path(VOL_MOUNT) / "data" / str(cfg["data_subdir"])
     out_dir = Path(VOL_MOUNT) / "runs" / run_name
@@ -258,9 +277,10 @@ def train_on_l4(
     log_path = out_dir / "train.log"
 
     if not (data_dir / "metadata.json").exists():
+        mode_flag = " --horizon-lr-pilot" if horizon_lr_pilot else (" --pilot" if pilot else "")
         raise FileNotFoundError(
             f"Prepared data not found at {data_dir}. Run CPU preparation first:\n"
-            f"  modal run --detach modal_run.py --action prepare{' --pilot' if pilot else ''}"
+            f"  modal run --detach modal_run.py --action prepare{mode_flag}"
         )
 
     resume_path: Path | None = None
@@ -310,8 +330,8 @@ def train_on_l4(
             "--global-rope-fraction", str(global_rope_fraction),
             "--ffn-type", ffn_type,
             "--d-ff", str(resolved_d_ff),
-            "--lr", "6e-4",
-            "--muon-lr", "8e-4",
+            "--lr", str(lr),
+            "--muon-lr", str(muon_lr),
             "--warmup-tokens", str(cfg["warmup_tokens"]),
             "--attn", "flash",
             "--loss-backend", "liger",
@@ -415,23 +435,21 @@ def main(
     run_benchmarks: bool = True,
     run_position_buckets: bool = True,
     spawn: bool = False,
-    spawn: bool = False,
+    lr: float = 6e-4,
+    muon_lr: float = 8e-4,
+    horizon_lr_pilot: bool = False,
 ) -> None:
-    """Entry point for Modal CLI.
-
-    Use `modal run --detach modal_run.py --spawn ...` for long jobs so the
-    local terminal exits immediately and you can safely turn off your PC.
-    """
-    """Entry point for Modal CLI.
-
-    Use `modal run --detach modal_run.py --spawn ...` for long jobs so the
-    local terminal exits immediately and you can safely turn off your PC.
-    """
+    """Run the local recipe on Modal, or use --spawn with a current deployment."""
+    if horizon_lr_pilot and pilot:
+        raise ValueError("Choose only one pilot budget.")
     if action == "prepare":
-        fn, kwargs = prepare_data_cpu, {"pilot": pilot}
-        fn, kwargs = prepare_data_cpu, {"pilot": pilot}
+        fn_name = "prepare_data_cpu"
+        kwargs = {"pilot": pilot, "horizon_lr_pilot": horizon_lr_pilot}
     elif action == "train":
-        fn, kwargs = train_on_l4, {
+        if not all(math.isfinite(rate) and rate > 0 for rate in (lr, muon_lr)):
+            raise ValueError("--lr and --muon-lr must be positive finite learning rates.")
+        fn_name = "train_on_l4"
+        kwargs = {
             "run_name": run_name,
             "ffn_type": ffn_type,
             "d_ff": d_ff,
@@ -441,25 +459,13 @@ def main(
             "resume": resume,
             "pilot": pilot,
             "grad_checkpointing": grad_checkpointing,
-        }
-        fn, kwargs = train_on_l4, {
-            "run_name": run_name,
-            "ffn_type": ffn_type,
-            "d_ff": d_ff,
-            "local_window": local_window,
-            "global_rope_fraction": global_rope_fraction,
-            "seed": seed,
-            "resume": resume,
-            "pilot": pilot,
-            "grad_checkpointing": grad_checkpointing,
+            "lr": lr,
+            "muon_lr": muon_lr,
+            "horizon_lr_pilot": horizon_lr_pilot,
         }
     elif action == "eval":
-        fn, kwargs = evaluate_on_l4, {
-            "run_name": run_name,
-            "run_benchmarks": run_benchmarks,
-            "run_position_buckets": run_position_buckets,
-        }
-        fn, kwargs = evaluate_on_l4, {
+        fn_name = "evaluate_on_l4"
+        kwargs = {
             "run_name": run_name,
             "run_benchmarks": run_benchmarks,
             "run_position_buckets": run_position_buckets,
@@ -468,12 +474,12 @@ def main(
         raise ValueError(f"Unknown --action {action!r}; expected one of: prepare, train, eval")
 
     if spawn:
-        deployed_fn = modal.Function.from_name(APP_NAME, fn.info.function_name)
+        deployed_fn = modal.Function.from_name(APP_NAME, fn_name)
         call = deployed_fn.spawn(**kwargs)
         print(f"Spawned {action} job on deployed app '{APP_NAME}': {call.object_id}", flush=True)
         print("Safe to close this terminal / turn off your PC.", flush=True)
     else:
-        fn.remote(**kwargs)
+        app.registered_functions[fn_name].remote(**kwargs)
 
 
 if __name__ == "__main__":
@@ -489,33 +495,10 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=1337)
     parser.add_argument("--resume", default="")
     parser.add_argument("--pilot", action="store_true")
+    parser.add_argument("--horizon-lr-pilot", action="store_true")
+    parser.add_argument("--lr", type=float, default=6e-4)
+    parser.add_argument("--muon-lr", type=float, default=8e-4)
     parser.add_argument("--grad-checkpointing", action="store_true")
-    parser.add_argument("--no-benchmarks", action="store_true")
-    parser.add_argument("--no-position-buckets", action="store_true")
-    cli_args = parser.parse_args()
-
-    if cli_args.action == "prepare":
-        fn_name, kwargs = "prepare_data_cpu", {"pilot": cli_args.pilot}
-    elif cli_args.action == "train":
-        fn_name, kwargs = "train_on_l4", {
-            "run_name": cli_args.run_name,
-            "ffn_type": cli_args.ffn_type,
-            "d_ff": cli_args.d_ff,
-            "local_window": cli_args.local_window,
-            "global_rope_fraction": cli_args.global_rope_fraction,
-            "seed": cli_args.seed,
-            "resume": cli_args.resume,
-            "pilot": cli_args.pilot,
-            "grad_checkpointing": cli_args.grad_checkpointing,
-        }
-    else:
-        fn_name, kwargs = "evaluate_on_l4", {
-            "run_name": cli_args.run_name,
-            "run_benchmarks": not cli_args.no_benchmarks,
-            "run_position_buckets": not cli_args.no_position_buckets,
-        }
-
-    deployed = modal.Function.from_name(APP_NAME, fn_name)
-    call = deployed.spawn(**kwargs)
-    print(f"Spawned {cli_args.action} job ({fn_name}): {call.object_id}", flush=True)
-    print("Safe to close this terminal / turn off your PC.", flush=True)
+    parser.add_argument("--no-benchmarks", dest="run_benchmarks", action="store_false")
+    parser.add_argument("--no-position-buckets", dest="run_position_buckets", action="store_false")
+    main(**vars(parser.parse_args()), spawn=True)

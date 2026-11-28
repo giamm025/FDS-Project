@@ -115,7 +115,9 @@ python loss_plots.py --watch runs/my_baseline_3b
 
 Outputs include `metrics.jsonl`, `status`, `train.log`, `latest.pt`, milestone checkpoints, and `final_l3_mix.pt`. The plotter writes `losses.png` and `losses.svg`. Start/validation/completion events and token counters are in the JSONL log.
 
-To change optimizer, architecture, batch geometry, or validation behavior, edit the corresponding student copy and record the diff. `scripts/train.sh` accepts only `--resume` as a positional option; arbitrary `train.py` flags are not forwarded as a general experiment interface. Read its actual command before modifying it. `STAGE1_TOKENS`, `DECAY_TOKENS`, `MIX_START_TOKENS`, and `WARMUP_TOKENS` are explicit environment overrides, but prepared metadata and complete mixture cycles must match.
+Set the AdamW and Muon peak learning rates with `bash scripts/train.sh --lr 6e-4 --muon-lr 8e-4` (the reference defaults). You can also set `LR` and `MUON_LR` in the environment. Explicit flags take precedence. Use the same peaks when resuming an interrupted run. For control, treatment and bounded pilot commands, see the [Rank 1 proposal](../proposals/PROPOSAL_HORIZON_LR.md).
+
+The launcher forwards its explicitly supported options. `STAGE1_TOKENS`, `DECAY_TOKENS`, `MIX_START_TOKENS`, and `WARMUP_TOKENS` are environment overrides. The prepared metadata and complete mixture cycles must match.
 
 ## 6. Resume your own interrupted run
 

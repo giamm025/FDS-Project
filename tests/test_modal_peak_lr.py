@@ -103,3 +103,43 @@ class ModalPeakLearningRateTests(unittest.TestCase):
                 self.assertIs(kwargs["horizon_lr_pilot"], True)
                 if action == "train":
                     self.assertEqual((kwargs["lr"], kwargs["muon_lr"]), (1.5e-3, 2e-3))
+
+    def test_gpu_benchmark_summary_and_cli_wiring(self):
+        import json
+
+        spec = importlib.util.spec_from_file_location("modal_gpu_bench_test_launcher", LAUNCHER)
+        launcher = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, modal=modal_stub()):
+            spec.loader.exec_module(launcher)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            metrics = Path(tmp) / "metrics.jsonl"
+            records = []
+            for step in range(10, 151, 10):
+                tps = 100_000.0 if step not in {60, 110} else 90_000.0
+                records.append({
+                    "event": "train", "step": step, "tokens_per_second": tps,
+                    "candidate_min": 10240, "candidate_max": 10240,
+                })
+            for step in range(160, 201, 10):
+                tps = 80_000.0 if step != 160 else 50_000.0
+                records.append({
+                    "event": "train", "step": step, "tokens_per_second": tps,
+                    "candidate_min": 32768, "candidate_max": 32768,
+                })
+            metrics.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+            row = launcher._summarize_pilot_cost(metrics, "L40S", wall_seconds=450.0)
+            self.assertEqual(row["gpu"], "L40S")
+            self.assertEqual(row["stage1_tok_s"], 100_000.0)
+            self.assertEqual(row["stage2_tok_s"], 80_000.0)
+            self.assertGreater(row["est_3b_hours"], 8.0)
+            self.assertGreater(row["est_3b_cost_usd"], 15.0)
+
+        sdk = modal_stub()
+        argv = [str(LAUNCHER), "--action", "bench-gpus", "--run-name", "gpu_bench", "--gpus", "L4,L40S,H100"]
+        with patch.dict(sys.modules, modal=sdk), patch.object(sys, "argv", argv):
+            runpy.run_path(str(LAUNCHER), run_name="__main__")
+            self.assertEqual(sdk.Function.from_name.call_args.args[-1], "benchmark_gpus_seq")
+            kwargs = sdk.Function.from_name.return_value.spawn.call_args.kwargs
+            self.assertEqual(kwargs["run_prefix"], "gpu_bench")
+            self.assertEqual(kwargs["gpus"], ["L4", "L40S", "H100"])

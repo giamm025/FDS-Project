@@ -1,18 +1,20 @@
-"""Modal wrapper for MiniPLE Track A experiments on L4 GPU + 4 CPU cores.
+"""Modal wrapper for MiniPLE Track A experiments on NVIDIA H100 (default).
 
 Supported experiments:
 - Horizon-scaled peak learning rates (`--lr`, `--muon-lr`, and the 1,500-update `--horizon-lr-pilot`).
   Matched launch commands are in proposals/PROPOSAL_HORIZON_LR.md.
 - Experiment 1: Iso-Parameter SwiGLU FFN (`--ffn-type swiglu --d-ff 2048`, plus `--ffn-type reglu2` ablation)
 - Experiment 2: Partial RoPE on Global Layers (`--global-rope-fraction 0.5`, plus `1.0` full-RoPE ablation)
-- Matched Control: unchanged baseline (`--ffn-type relu2 --d-ff 3072 --global-rope-fraction 0.0`)
+- Experiment 2 (PLE Static Scale): Fix 640:1 variance imbalance & BF16 truncation (`--ple-static-scale d_model`, plus `ple_dim` ablation)
+- Matched Control: unchanged baseline (`--ffn-type relu2 --d-ff 3072 --global-rope-fraction 0.0 --ple-static-scale none`)
 
 Design goals (aligned with docs/PROTOCOL.md, AGENTS.md, and $30 free-credit budget):
-- Data preparation runs on CPU-only (4 cores, no GPU) to avoid paying for an idle L4.
+- Data preparation runs on CPU-only (2 cores, 4 GiB baseline, no GPU) to avoid paying for an idle GPU.
 - Persistent Modal Volume ("miniple-storage", v2) stores prepared data, checkpoints,
-  logs, and torch.compile caches so runs share data and resume cleanly across 24h timeouts.
-- Training and evaluation run on 1x NVIDIA L4 (24 GB VRAM) + 4 physical CPU cores.
-- Supports a bounded 200-step pilot (--pilot) before committing to a full 3B scratch run.
+  logs, and torch.compile caches so runs share data and resume cleanly.
+- Training and evaluation default to 1x NVIDIA H100 (80 GB VRAM) + 1 CPU / 4 GiB baseline (bursts as needed),
+  measured at ~1.9h / ~$7.60 per full 3B run (2.4x cheaper and 11x faster than L4). Override with --gpu if needed.
+- Supports a bounded 200-step pilot (--pilot) and 1,500-step Horizon-LR pilot (--horizon-lr-pilot).
 
 Quickstart (Experiment 2 — Partial RoPE 50%):
   1. pip install modal && modal setup
@@ -26,11 +28,14 @@ Quickstart (Experiment 2 — Partial RoPE 50%):
 
 from __future__ import annotations
 
+import json
 import math
 import os
 from pathlib import Path
+import statistics
 import subprocess
 import sys
+import time
 
 import modal
 
@@ -38,6 +43,26 @@ APP_NAME = "miniple-experiments"
 VOLUME_NAME = "miniple-storage"
 VOL_MOUNT = "/vol"
 WORKSPACE = "/workspace"
+
+# Verified Modal standard hourly rates (https://modal.com/pricing).
+MODAL_GPU_HOURLY_USD: dict[str, float] = {
+    "L4": 0.80,
+    "A10": 1.10,
+    "L40S": 1.95,
+    "A100-40GB": 2.10,
+    "A100-80GB": 2.50,
+    "RTX-PRO-6000": 3.03,
+    "H100": 3.95,
+    "H200": 4.54,
+    "B200": 6.25,
+    "B300": 7.10,
+}
+MODAL_CPU_HOURLY_USD = 0.0473   # per physical core / hr
+MODAL_MEM_HOURLY_USD = 0.0080   # per GiB / hr
+EST_STEADY_CPU_CORES = 1.1
+EST_STEADY_MEM_GIB = 4.0
+DEFAULT_GPU = "H100"
+DEFAULT_BENCH_GPUS = "L4,A10,L40S,A100-40GB,H100"
 
 FLASH_ATTN_WHEEL = (
     "https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3.post1/"
@@ -51,6 +76,7 @@ LM_EVAL_SPEC = (
 LOCAL_IGNORE = [
     ".git",
     ".venv",
+    ".venv*",
     "runs",
     "data",
     "presentation",
@@ -248,7 +274,7 @@ def prepare_data_cpu(pilot: bool = False, horizon_lr_pilot: bool = False) -> Non
 
 @app.function(
     image=base_image,
-    gpu="L4",
+    gpu=DEFAULT_GPU,
     cpu=1,
     memory=4096,
     timeout=86400,  # 24 hours max per Modal invocation; use --resume latest to continue if needed
@@ -260,6 +286,7 @@ def train_on_l4(
     d_ff: int = 0,
     local_window: int = 256,
     global_rope_fraction: float = 0.0,
+    ple_static_scale: str = "none",
     seed: int = 1337,
     resume: str = "",
     pilot: bool = False,
@@ -268,7 +295,7 @@ def train_on_l4(
     muon_lr: float = 8e-4,
     horizon_lr_pilot: bool = False,
 ) -> None:
-    """Train MiniPLE on 1x NVIDIA L4 (24 GB) + 4 CPU cores with persistent checkpointing."""
+    """Train MiniPLE on 1x NVIDIA H100 (default, overridable via --gpu) with persistent checkpointing."""
     cfg = _budget_for_mode(pilot, horizon_lr_pilot)
     resolved_d_ff = _resolve_d_ff(ffn_type, d_ff)
     data_dir = Path(VOL_MOUNT) / "data" / str(cfg["data_subdir"])
@@ -330,6 +357,7 @@ def train_on_l4(
             "--global-rope-fraction", str(global_rope_fraction),
             "--ffn-type", ffn_type,
             "--d-ff", str(resolved_d_ff),
+            "--ple-static-scale", ple_static_scale,
             "--lr", str(lr),
             "--muon-lr", str(muon_lr),
             "--warmup-tokens", str(cfg["warmup_tokens"]),
@@ -356,9 +384,149 @@ def train_on_l4(
         volume.commit()
 
 
+def _summarize_pilot_cost(metrics_path: Path, gpu: str, wall_seconds: float) -> dict[str, object]:
+    """Compute steady-state Stage 1/Stage 2 throughput and projected full 3B Modal cost from metrics.jsonl."""
+    stage1_tps: list[float] = []
+    stage2_tps: list[float] = []
+    eval_overhead_samples: list[float] = []
+    prev_step: int | None = None
+    prev_tps: float | None = None
+    tokens_per_window = 10 * 20 * 4 * 2048  # log_interval=10
+
+    if metrics_path.exists():
+        for raw_line in metrics_path.read_text(encoding="utf-8").splitlines():
+            if not raw_line.strip():
+                continue
+            rec = json.loads(raw_line)
+            if rec.get("event") != "train":
+                continue
+            step = int(rec.get("step", 0))
+            tps = float(rec.get("tokens_per_second", 0.0))
+            if tps <= 0:
+                continue
+            cmin = int(rec.get("candidate_min", 0))
+            cmax = int(rec.get("candidate_max", 0))
+            # Skip compile warmup (steps <= 20) and windows immediately after eval/checkpoint (steps 60, 110, 160).
+            is_post_eval = step in {60, 110, 160}
+            if is_post_eval and prev_step == step - 10 and prev_tps and prev_tps > 0 and step in {60}:
+                pure_window_s = tokens_per_window / prev_tps
+                eval_window_s = tokens_per_window / tps
+                if eval_window_s > pure_window_s:
+                    eval_overhead_samples.append(eval_window_s - pure_window_s)
+            if step >= 30 and not is_post_eval:
+                if cmax < 32768:
+                    stage1_tps.append(tps)
+                elif cmin >= 32768:
+                    stage2_tps.append(tps)
+            prev_step = step
+            prev_tps = tps
+
+    s1_med = statistics.median(stage1_tps) if stage1_tps else 0.0
+    s2_med = statistics.median(stage2_tps) if stage2_tps else s1_med
+    eval_s = statistics.median(eval_overhead_samples) if eval_overhead_samples else 0.0
+
+    # Full 3B run: 12,817 Stage 1 steps + 5,493 Stage 2 steps = 2,999,910,400 tokens, 74 evals, ~2 min compile.
+    full_s1_tokens = 12_817 * 163_840
+    full_s2_tokens = 5_493 * 163_840
+    est_3b_s = (
+        (full_s1_tokens / s1_med if s1_med > 0 else 0.0)
+        + (full_s2_tokens / s2_med if s2_med > 0 else 0.0)
+        + 74 * eval_s
+        + 150.0  # compile + checkpointing overhead
+    )
+    est_3b_hours = est_3b_s / 3600.0
+    gpu_rate = MODAL_GPU_HOURLY_USD.get(gpu, 0.0)
+    cpu_mem_rate = EST_STEADY_CPU_CORES * MODAL_CPU_HOURLY_USD + EST_STEADY_MEM_GIB * MODAL_MEM_HOURLY_USD
+    total_rate = gpu_rate + cpu_mem_rate
+    return {
+        "gpu": gpu,
+        "gpu_hourly_usd": gpu_rate,
+        "total_hourly_usd": round(total_rate, 4),
+        "pilot_wall_s": round(wall_seconds, 1),
+        "pilot_est_cost_usd": round((wall_seconds / 3600.0) * total_rate, 3),
+        "stage1_tok_s": round(s1_med, 1),
+        "stage2_tok_s": round(s2_med, 1),
+        "est_3b_hours": round(est_3b_hours, 2),
+        "est_3b_cost_usd": round(est_3b_hours * total_rate, 2),
+    }
+
+
+@app.function(
+    image=prep_image,
+    cpu=0.25,
+    memory=512,
+    timeout=14400,  # 4 hours max to orchestrate all sequential GPU pilots
+    volumes={VOL_MOUNT: volume},
+)
+def benchmark_gpus_seq(
+    run_prefix: str = "gpu_bench",
+    gpus: list[str] | None = None,
+    seed: int = 1337,
+) -> list[dict[str, object]]:
+    """Run a 200-step pilot sequentially across candidate GPUs and project exact 3B Modal costs."""
+    gpu_list = gpus or [g.strip() for g in DEFAULT_BENCH_GPUS.split(",") if g.strip()]
+    print(f"[gpu_bench] Preparing 200-step pilot_32m corpus (CPU-only)...", flush=True)
+    prepare_data_cpu.remote(pilot=True, horizon_lr_pilot=False)
+
+    results: list[dict[str, object]] = []
+    for gpu in gpu_list:
+        slug = gpu.lower().replace("-", "_")
+        run_name = f"{run_prefix}_{slug}"
+        print(f"\n[gpu_bench] === Starting 200-step pilot on {gpu} (run: {run_name}) ===", flush=True)
+        t0 = time.monotonic()
+        try:
+            train_on_l4.with_options(gpu=gpu).remote(
+                run_name=run_name,
+                seed=seed,
+                pilot=True,
+            )
+            wall_s = time.monotonic() - t0
+            volume.reload()
+            metrics_path = Path(VOL_MOUNT) / "runs" / run_name / "metrics.jsonl"
+            row = _summarize_pilot_cost(metrics_path, gpu, wall_s)
+            row["status"] = "ok"
+            row["run_name"] = run_name
+        except Exception as exc:
+            wall_s = time.monotonic() - t0
+            row = {
+                "gpu": gpu,
+                "run_name": run_name,
+                "status": f"error: {exc}",
+                "pilot_wall_s": round(wall_s, 1),
+            }
+            print(f"[gpu_bench] ERROR on {gpu}: {exc}", flush=True)
+        results.append(row)
+
+    summary_path = Path(VOL_MOUNT) / "runs" / f"{run_prefix}_cost_summary.json"
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
+    volume.commit()
+
+    print("\n================ GPU COST BENCHMARK SUMMARY (PROJECTED 3B RUN) ================", flush=True)
+    print(
+        f"{'GPU':<12} {'$/hr*':>7} {'Pilot s':>8} {'Pilot $':>8} "
+        f"{'S1 tok/s':>10} {'S2 tok/s':>10} {'Est 3B h':>9} {'Est 3B $':>9}  Status",
+        flush=True,
+    )
+    for r in sorted(results, key=lambda x: x.get("est_3b_cost_usd", 1e9)):
+        if r.get("status") == "ok":
+            print(
+                f"{r['gpu']:<12} {r['total_hourly_usd']:>7.3f} {r['pilot_wall_s']:>8.1f} "
+                f"{r['pilot_est_cost_usd']:>8.3f} {r['stage1_tok_s']:>10,.0f} "
+                f"{r['stage2_tok_s']:>10,.0f} {r['est_3b_hours']:>9.2f} "
+                f"{r['est_3b_cost_usd']:>9.2f}  ok",
+                flush=True,
+            )
+        else:
+            print(f"{r['gpu']:<12} {'-':>7} {r['pilot_wall_s']:>8.1f} {'-':>8} {'-':>10} {'-':>10} {'-':>9} {'-':>9}  {r['status']}", flush=True)
+    print(f"*Total $/hr includes GPU + est. {EST_STEADY_CPU_CORES} CPU + {EST_STEADY_MEM_GIB} GiB RAM.", flush=True)
+    print(f"Saved JSON summary to {summary_path}", flush=True)
+    return results
+
+
 @app.function(
     image=eval_image,
-    gpu="L4",
+    gpu=DEFAULT_GPU,
     cpu=1,
     memory=4096,
     timeout=7200,  # 2 hours max
@@ -428,6 +596,7 @@ def main(
     d_ff: int = 0,
     local_window: int = 256,
     global_rope_fraction: float = 0.0,
+    ple_static_scale: str = "none",
     seed: int = 1337,
     resume: str = "",
     pilot: bool = False,
@@ -438,6 +607,8 @@ def main(
     lr: float = 6e-4,
     muon_lr: float = 8e-4,
     horizon_lr_pilot: bool = False,
+    gpu: str = DEFAULT_GPU,
+    gpus: str = DEFAULT_BENCH_GPUS,
 ) -> None:
     """Run the local recipe on Modal, or use --spawn with a current deployment."""
     if horizon_lr_pilot and pilot:
@@ -448,6 +619,10 @@ def main(
     elif action == "train":
         if not all(math.isfinite(rate) and rate > 0 for rate in (lr, muon_lr)):
             raise ValueError("--lr and --muon-lr must be positive finite learning rates.")
+        if ple_static_scale not in {"none", "d_model", "ple_dim"}:
+            raise ValueError(
+                f"Invalid --ple-static-scale value: {ple_static_scale!r} (expected 'none', 'd_model', or 'ple_dim')."
+            )
         fn_name = "train_on_l4"
         kwargs = {
             "run_name": run_name,
@@ -455,6 +630,7 @@ def main(
             "d_ff": d_ff,
             "local_window": local_window,
             "global_rope_fraction": global_rope_fraction,
+            "ple_static_scale": ple_static_scale,
             "seed": seed,
             "resume": resume,
             "pilot": pilot,
@@ -470,34 +646,52 @@ def main(
             "run_benchmarks": run_benchmarks,
             "run_position_buckets": run_position_buckets,
         }
+    elif action == "bench-gpus":
+        fn_name = "benchmark_gpus_seq"
+        gpu_list = [g.strip() for g in gpus.split(",") if g.strip()]
+        if not gpu_list:
+            raise ValueError("--gpus must contain at least one GPU name.")
+        kwargs = {
+            "run_prefix": run_name,
+            "gpus": gpu_list,
+            "seed": seed,
+        }
     else:
-        raise ValueError(f"Unknown --action {action!r}; expected one of: prepare, train, eval")
+        raise ValueError(f"Unknown --action {action!r}; expected one of: prepare, train, eval, bench-gpus")
 
     if spawn:
         deployed_fn = modal.Function.from_name(APP_NAME, fn_name)
+        if action in {"train", "eval"} and gpu != DEFAULT_GPU:
+            deployed_fn = deployed_fn.with_options(gpu=gpu)
         call = deployed_fn.spawn(**kwargs)
         print(f"Spawned {action} job on deployed app '{APP_NAME}': {call.object_id}", flush=True)
         print("Safe to close this terminal / turn off your PC.", flush=True)
     else:
-        app.registered_functions[fn_name].remote(**kwargs)
+        fn = app.registered_functions[fn_name]
+        if action in {"train", "eval"} and gpu != DEFAULT_GPU:
+            fn = fn.with_options(gpu=gpu)
+        fn.remote(**kwargs)
 
 
 if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description="Spawn a deployed Modal job and exit immediately.")
-    parser.add_argument("--action", choices=["prepare", "train", "eval"], default="train")
+    parser.add_argument("--action", choices=["prepare", "train", "eval", "bench-gpus"], default="train")
     parser.add_argument("--run-name", default="track_a_partial_rope50")
     parser.add_argument("--ffn-type", default="relu2")
     parser.add_argument("--d-ff", type=int, default=0)
     parser.add_argument("--local-window", type=int, default=256)
     parser.add_argument("--global-rope-fraction", type=float, default=0.0)
+    parser.add_argument("--ple-static-scale", choices=("none", "d_model", "ple_dim"), default="none")
     parser.add_argument("--seed", type=int, default=1337)
     parser.add_argument("--resume", default="")
     parser.add_argument("--pilot", action="store_true")
     parser.add_argument("--horizon-lr-pilot", action="store_true")
     parser.add_argument("--lr", type=float, default=6e-4)
     parser.add_argument("--muon-lr", type=float, default=8e-4)
+    parser.add_argument("--gpu", default=DEFAULT_GPU, help="GPU type for train/eval (default: H100; e.g. H100, A100-40GB, L40S, A10, L4)")
+    parser.add_argument("--gpus", default=DEFAULT_BENCH_GPUS, help="Comma-separated GPU list for --action bench-gpus")
     parser.add_argument("--grad-checkpointing", action="store_true")
     parser.add_argument("--no-benchmarks", dest="run_benchmarks", action="store_false")
     parser.add_argument("--no-position-buckets", dest="run_position_buckets", action="store_false")

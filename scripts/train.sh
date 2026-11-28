@@ -18,6 +18,7 @@ local_window="${LOCAL_WINDOW:-256}"
 global_rope_fraction="${GLOBAL_ROPE_FRACTION:-0.0}"
 ffn_type="${FFN_TYPE:-relu2}"
 d_ff="${D_FF:-}"
+ple_static_scale="${PLE_STATIC_SCALE:-none}"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
 export TORCHINDUCTOR_COMPILE_THREADS="${TORCHINDUCTOR_COMPILE_THREADS:-4}"
 export PYTHONUNBUFFERED=1
@@ -27,7 +28,7 @@ exec 9>"$out_dir/job.lock"
 flock -n 9 || { echo "A job already owns $out_dir" >&2; exit 1; }
 resume=0
 resume_args=()
-usage="Usage: GPU_ID=0 OUT_DIR=runs/my_run bash scripts/train.sh [--lr RATE] [--muon-lr RATE] [--sampled-softmax pr360|off] [--local-window N] [--global-rope-fraction F] [--ffn-type relu2|swiglu|reglu2] [--d-ff N] [--resume CHECKPOINT]"
+usage="Usage: GPU_ID=0 OUT_DIR=runs/my_run bash scripts/train.sh [--lr RATE] [--muon-lr RATE] [--sampled-softmax pr360|off] [--local-window N] [--global-rope-fraction F] [--ffn-type relu2|swiglu|reglu2] [--d-ff N] [--ple-static-scale none|d_model|ple_dim] [--resume CHECKPOINT]"
 while (( $# > 0 )); do
   case "$1" in
     --lr|--muon-lr)
@@ -102,6 +103,15 @@ while (( $# > 0 )); do
       d_ff="${1#--d-ff=}"
       shift
       ;;
+    --ple-static-scale)
+      (( $# >= 2 )) || { echo "$usage" >&2; exit 2; }
+      ple_static_scale="$2"
+      shift 2
+      ;;
+    --ple-static-scale=*)
+      ple_static_scale="${1#--ple-static-scale=}"
+      shift
+      ;;
     *)
       echo "$usage" >&2
       exit 2
@@ -152,6 +162,13 @@ if [[ ! "$d_ff" =~ ^[1-9][0-9]*$ ]]; then
   echo "Invalid --d-ff value: $d_ff (expected a positive integer)" >&2
   exit 2
 fi
+case "$ple_static_scale" in
+  none|d_model|ple_dim) ;;
+  *)
+    echo "Invalid --ple-static-scale value: $ple_static_scale (expected 'none', 'd_model', or 'ple_dim')" >&2
+    exit 2
+    ;;
+esac
 if (( ! resume )) && [[ -e "$out_dir/metrics.jsonl" || -e "$out_dir/latest.pt" ]]; then
   echo "Output directory already contains training. Use OUT_DIR for a fresh run or --resume PATH." >&2
   exit 1
@@ -191,6 +208,7 @@ fi
   --micro-batch 20 --grad-accum 4 --seq-len 2048 --local-window "$local_window" \
   --global-rope-fraction "$global_rope_fraction" \
   --ffn-type "$ffn_type" --d-ff "$d_ff" \
+  --ple-static-scale "$ple_static_scale" \
   --lr "$lr" --muon-lr "$muon_lr" --warmup-tokens "$warmup_tokens" \
   --attn flash --loss-backend liger --dtype bf16 \
   "${sampled_softmax_args[@]}" \

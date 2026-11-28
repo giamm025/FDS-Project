@@ -47,6 +47,7 @@ class MiniPLEConfig:
 
     # Gemma-4-inspired per-layer token memory.
     ple_dim: int = 64
+    ple_static_scale: str = "none"
 
     dropout: float = 0.0
     rope_base: float = 10_000.0
@@ -120,6 +121,8 @@ class MiniPLEConfig:
             )
         if self.ffn_type not in {"relu2", "swiglu", "reglu2"}:
             raise ValueError("ffn_type must be one of: relu2, swiglu, reglu2")
+        if not isinstance(self.ple_static_scale, str) or self.ple_static_scale not in {"none", "d_model", "ple_dim"}:
+            raise ValueError("ple_static_scale must be one of: none, d_model, ple_dim")
         if self.attn_backend not in {"auto", "flash", "sdpa"}:
             raise ValueError("attn_backend must be one of: auto, flash, sdpa")
         if self.loss_backend not in {"auto", "torch", "liger", "chunked"}:
@@ -415,9 +418,21 @@ class MiniPLE(nn.Module):
                 return x.to(dtype=target_dtype)
         return x
 
+    def _ple_static_scale_factor(self) -> float:
+        if self.cfg.ple_static_scale == "none":
+            return 1.0
+        if self.cfg.ple_static_scale == "d_model":
+            return math.sqrt(self.cfg.d_model)
+        if self.cfg.ple_static_scale == "ple_dim":
+            return math.sqrt(self.cfg.ple_dim)
+        raise ValueError(f"Unsupported ple_static_scale: {self.cfg.ple_static_scale}")
+
     def _build_ple(self, input_ids: torch.Tensor, token_emb: torch.Tensor) -> torch.Tensor:
         b, t = input_ids.shape
-        static = self.ple_embedding(input_ids).to(dtype=token_emb.dtype).view(
+        static_raw = self.ple_embedding(input_ids)
+        if self.cfg.ple_static_scale != "none":
+            static_raw = static_raw * self._ple_static_scale_factor()
+        static = static_raw.to(dtype=token_emb.dtype).view(
             b, t, self.cfg.n_layers, self.cfg.ple_dim
         )
         contextual = self.ple_context_proj(self.ple_context_norm(token_emb)).view(

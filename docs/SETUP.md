@@ -117,6 +117,8 @@ Outputs include `metrics.jsonl`, `status`, `train.log`, `latest.pt`, milestone c
 
 Set the AdamW and Muon peak learning rates with `bash scripts/train.sh --lr 6e-4 --muon-lr 8e-4` (the reference defaults). You can also set `LR` and `MUON_LR` in the environment. Explicit flags take precedence. Use the same peaks when resuming an interrupted run. For control, treatment and bounded pilot commands, see the [Rank 1 proposal](../proposals/PROPOSAL_HORIZON_LR.md).
 
+For static PLE lookup scaling in `_build_ple`, pass `--ple-static-scale <none|d_model|ple_dim>` (default `none`, or set `PLE_STATIC_SCALE` in the environment); see [the PLE static scale proposal](../proposals/PROPOSAL_PLE_STATIC_SCALE.md).
+
 The launcher forwards its explicitly supported options. `STAGE1_TOKENS`, `DECAY_TOKENS`, `MIX_START_TOKENS`, and `WARMUP_TOKENS` are environment overrides. The prepared metadata and complete mixture cycles must match.
 
 ## 6. Resume your own interrupted run

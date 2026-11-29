@@ -31,11 +31,7 @@ The job evaluates the five checkpoints in `RUN_NAMES` sequentially on one L4. Fo
 
 I’ll use the same command with `--run-names` and a quoted, space-separated list of new run names. Each batch saves `evaluation.log` and two JSON reports per run, `<run_name>_validation_check.json` and `<run_name>_evaluation.json`, under `evaluation/<call_id>/` on `miniple-storage`.
 
-I’ll replace `CALL_ID` with the ID printed by the job, download the results, and check for both reports per run. If the batch stops on an error, I’ll use the log to diagnose it and select only the unfinished runs for the next job.
-
-```bash
-modal volume get miniple-storage evaluation/CALL_ID ./evaluation-results
-```
+I’ll use the Modal browser dashboard to download the results and check for both reports per run, as described in step 5 below. If the batch stops on an error, I’ll use the log to diagnose it and select only the unfinished runs for the next job.
 
 ## Why split the work this way?
 
@@ -58,8 +54,12 @@ The smoke test validates the environment and scoring pipeline with a small synth
    modal run --detach evaluate/modal_evaluate.py::full_evaluation
    ```
 4. Wait until Modal logs the first `RUN_NAME: scripts/evaluate_loss.py` line. The detached job is running on Modal, so you can close the terminal and turn off your PC.
-5. After the job finishes, download `evaluation/CALL_ID` as described above and verify the reports. To free space, remove each uploaded final checkpoint you no longer need on Modal. Replace `RUN_NAME` with its folder name. Your local checkpoint stays in `runs/`.
+5. After the job finishes, use the Modal dashboard in your browser:
+   - Check the app’s **Function Calls** or **Logs** for the job’s final status and the `CALL_ID` printed in its reports path.
+   - Open **Storage**, select the `miniple-storage` volume, then open **Files** → `evaluation` → `CALL_ID`. This is the volume’s file browser, not the function’s **Files** tab.
+   - Download `evaluation.log` and both JSON reports for each selected run individually, then verify them locally.
+   - To free space after verifying the results, run the command below in your terminal for each uploaded checkpoint you no longer need, replacing `RUN_NAME` with its folder name. This removes only the Modal copy; your local checkpoint remains in `runs/`.
 
-   ```bash
-   modal volume rm miniple-storage runs/RUN_NAME/final_l3_mix.pt
-   ```
+     ```bash
+     modal volume rm miniple-storage runs/RUN_NAME/final_l3_mix.pt
+     ```

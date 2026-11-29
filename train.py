@@ -183,6 +183,12 @@ def parse_args():
         default=None,
         help="FFN intermediate width (default: 3072 for relu2, 2048 for iso-parameter swiglu/reglu2)",
     )
+    p.add_argument(
+        "--ple-static-scale",
+        choices=("none", "d_model", "ple_dim"),
+        default="none",
+        help="Static scaling for PLE embeddings in _build_ple: 'none' (baseline), 'd_model' (sqrt(d_model)), or 'ple_dim' (sqrt(ple_dim))",
+    )
 
     # Muon hidden matrices and auxiliary AdamW use independent peak rates.
     p.add_argument("--lr", type=float, default=6e-4)
@@ -521,6 +527,7 @@ def validate_resume_model_config(
     ffn_type: str,
     d_ff: int,
     global_rope_fraction: float = 0.0,
+    ple_static_scale: str = "none",
 ) -> None:
     if cfg.vocab_size != vocab_size or cfg.max_seq_len != seq_len:
         raise ValueError("Resume vocabulary/context mismatch; keep data and --seq-len unchanged")
@@ -543,6 +550,12 @@ def validate_resume_model_config(
         raise ValueError(
             f"Resume global_rope_fraction mismatch: checkpoint={cfg.global_rope_fraction}, "
             f"current={global_rope_fraction}. Keep --global-rope-fraction unchanged when resuming."
+        )
+    ckpt_ple_static_scale = getattr(cfg, "ple_static_scale", "none")
+    if ckpt_ple_static_scale != ple_static_scale:
+        raise ValueError(
+            f"Resume ple_static_scale mismatch: checkpoint={ckpt_ple_static_scale}, "
+            f"current={ple_static_scale}. Keep --ple-static-scale unchanged when resuming."
         )
 
 
@@ -605,6 +618,7 @@ def main():
             ffn_type=args.ffn_type,
             d_ff=args.d_ff,
             global_rope_fraction=args.global_rope_fraction,
+            ple_static_scale=args.ple_static_scale,
         )
     else:
         cfg = MiniPLEConfig(
@@ -614,6 +628,7 @@ def main():
             ffn_type=args.ffn_type,
             d_ff=args.d_ff,
             global_rope_fraction=args.global_rope_fraction,
+            ple_static_scale=args.ple_static_scale,
         )
     cfg.attn_backend = args.attn
     cfg.loss_backend = args.loss_backend

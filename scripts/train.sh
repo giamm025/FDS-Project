@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Default 3B-token single-GPU recipe, initialized from scratch.
-# Pass --sampled-softmax pr360|off, --local-window N, --global-rope-fraction F, --ffn-type relu2|swiglu|reglu2, --d-ff N, and --resume PATH as needed.
+# Peak learning rates can be set separately for auxiliary AdamW (--lr) and Muon (--muon-lr).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 python_bin="${PYTHON:-$PWD/.venv/bin/python}"
@@ -11,11 +11,14 @@ stage1_tokens="${STAGE1_TOKENS:-2100000000}"
 decay_tokens="${DECAY_TOKENS:-900000000}"
 mix_start_tokens="${MIX_START_TOKENS:-1500000000}"
 warmup_tokens="${WARMUP_TOKENS:-10000000}"
+lr="${LR:-6e-4}"
+muon_lr="${MUON_LR:-8e-4}"
 sampled_softmax="${SAMPLED_SOFTMAX:-pr360}"
 local_window="${LOCAL_WINDOW:-256}"
 global_rope_fraction="${GLOBAL_ROPE_FRACTION:-0.0}"
 ffn_type="${FFN_TYPE:-relu2}"
 d_ff="${D_FF:-}"
+ple_static_scale="${PLE_STATIC_SCALE:-none}"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
 export TORCHINDUCTOR_COMPILE_THREADS="${TORCHINDUCTOR_COMPILE_THREADS:-4}"
 export PYTHONUNBUFFERED=1
@@ -25,9 +28,22 @@ exec 9>"$out_dir/job.lock"
 flock -n 9 || { echo "A job already owns $out_dir" >&2; exit 1; }
 resume=0
 resume_args=()
-usage="Usage: GPU_ID=0 OUT_DIR=runs/my_run bash scripts/train.sh [--sampled-softmax pr360|off] [--local-window N] [--global-rope-fraction F] [--ffn-type relu2|swiglu|reglu2] [--d-ff N] [--resume CHECKPOINT]"
+usage="Usage: GPU_ID=0 OUT_DIR=runs/my_run bash scripts/train.sh [--lr RATE] [--muon-lr RATE] [--sampled-softmax pr360|off] [--local-window N] [--global-rope-fraction F] [--ffn-type relu2|swiglu|reglu2] [--d-ff N] [--ple-static-scale none|d_model|ple_dim] [--resume CHECKPOINT]"
 while (( $# > 0 )); do
   case "$1" in
+    --lr|--muon-lr)
+      (( $# >= 2 )) || { echo "$usage" >&2; exit 2; }
+      if [[ "$1" == --lr ]]; then lr="$2"; else muon_lr="$2"; fi
+      shift 2
+      ;;
+    --lr=*)
+      lr="${1#--lr=}"
+      shift
+      ;;
+    --muon-lr=*)
+      muon_lr="${1#--muon-lr=}"
+      shift
+      ;;
     --resume)
       (( $# >= 2 )) || { echo "$usage" >&2; exit 2; }
       resume=1
@@ -87,11 +103,31 @@ while (( $# > 0 )); do
       d_ff="${1#--d-ff=}"
       shift
       ;;
+    --ple-static-scale)
+      (( $# >= 2 )) || { echo "$usage" >&2; exit 2; }
+      ple_static_scale="$2"
+      shift 2
+      ;;
+    --ple-static-scale=*)
+      ple_static_scale="${1#--ple-static-scale=}"
+      shift
+      ;;
     *)
       echo "$usage" >&2
       exit 2
       ;;
   esac
+done
+for rate in "$lr" "$muon_lr"; do
+  if ! LC_ALL=C awk '
+    /^[+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$/ {
+      valid = ($0 + 0 > 0 && $0 + 0 <= 1.7976931348623157e308)
+    }
+    END { exit !(NR == 1 && valid) }
+  ' <<< "$rate"; then
+    echo "Invalid peak learning rate: $rate (expected a positive finite number)" >&2
+    exit 2
+  fi
 done
 case "$sampled_softmax" in
   pr360|off) ;;
@@ -126,6 +162,13 @@ if [[ ! "$d_ff" =~ ^[1-9][0-9]*$ ]]; then
   echo "Invalid --d-ff value: $d_ff (expected a positive integer)" >&2
   exit 2
 fi
+case "$ple_static_scale" in
+  none|d_model|ple_dim) ;;
+  *)
+    echo "Invalid --ple-static-scale value: $ple_static_scale (expected 'none', 'd_model', or 'ple_dim')" >&2
+    exit 2
+    ;;
+esac
 if (( ! resume )) && [[ -e "$out_dir/metrics.jsonl" || -e "$out_dir/latest.pt" ]]; then
   echo "Output directory already contains training. Use OUT_DIR for a fresh run or --resume PATH." >&2
   exit 1
@@ -165,7 +208,8 @@ fi
   --micro-batch 20 --grad-accum 4 --seq-len 2048 --local-window "$local_window" \
   --global-rope-fraction "$global_rope_fraction" \
   --ffn-type "$ffn_type" --d-ff "$d_ff" \
-  --lr 6e-4 --muon-lr 8e-4 --warmup-tokens "$warmup_tokens" \
+  --ple-static-scale "$ple_static_scale" \
+  --lr "$lr" --muon-lr "$muon_lr" --warmup-tokens "$warmup_tokens" \
   --attn flash --loss-backend liger --dtype bf16 \
   "${sampled_softmax_args[@]}" \
   --compile --compile-mode max-autotune-no-cudagraphs \

@@ -95,6 +95,7 @@
 
 | Run | Change / hypothesis | Seed | Tokens | GPU-hours | Result / status | Next decision |
 |---|---|---:|---:|---:|---|---|
-| control (`relu2`, `d_ff=3072`) | Matched scratch baseline on reconstructed corpus | 1337 | 2,999,910,400 | TBD | Pending GPU run | Reference CE for Δ |
-| candidate (`swiglu`, `d_ff=2048`) | Exp 1: Iso-parameter SwiGLU FFN (0 param delta) | 1337 | 2,999,910,400 | TBD | Setup & CPU tests complete; pending GPU run | Apply ±0.01 nat rule vs control |
-| ablation (`reglu2`, `d_ff=2048`) | Optional: Gating vs SiLU ablation | 1337 | 2,999,910,400 | TBD | Optional (if budget permits) | Separate gating from activation |
+| `pilot_5070ti` (`relu2`, `d_ff=3072`, reference) | Reconstructed-corpus scratch baseline (RTX 5070 Ti; pending matched L4 control) | 1337 | 2,999,910,400 | — | Frozen CE `3.008891` (reconstructed-corpus reference; historical 3B ref `3.008161`) | Reference CE for Δ (run matched L4 control if needed) |
+| `pilot_swiglu` (`swiglu`, `d_ff=2048`) | Bounded 200-step pilot (Modal L4) | 1337 | 32,768,000 | — | Completed cleanly: peak VRAM `19.26 GiB`, final val CE `5.7157` (ppl `303.60`), ~41.5k tok/s sampled / ~37.1k tok/s full softmax | Proceeded to full 3B run |
+| `track_a_swiglu_d2048` (`swiglu`, `d_ff=2048`) | Exp 1: Iso-parameter SwiGLU FFN (0 param delta, Modal L4; ckpt SHA256 `a3ec2ac89bae6d7964766c8312923e6d8100d44b9de2a80c808028d4cd9dffe9`) | 1337 | 2,999,910,400 | 21.66 | Peak VRAM `19.26 GiB`; verified frozen CE `3.013540` (ppl `20.36`, Colab L4 `evaluate_loss.py --batch-size 20`); 4-task zero-shot (Colab L4, `limit=null`): HellaSwag `acc_norm` `32.51% ± 0.47%` (`acc` `29.66%`), PIQA `acc` `63.22% ± 1.13%` (`acc_norm` `62.35%`), ARC-Easy `acc` `53.16% ± 1.02%` (`acc_norm` `47.22%`), ARC-Challenge `acc_norm` `25.26% ± 1.27%` (`acc` `22.87%`) | Negative/inconclusive vs `pilot_5070ti` (`3.008891`, Δ `+0.00465`, within ±0.01) and historical 3B ref (`3.008161`, Δ `+0.00538`); do not adopt SwiGLU |
+| `reglu2` ablation (`reglu2`, `d_ff=2048`) | Optional: Gating vs SiLU ablation | 1337 | 2,999,910,400 | — | Skipped / optional | Not run given negative/inconclusive SwiGLU result |

@@ -77,6 +77,8 @@ LOCAL_IGNORE = [
     ".venv",
     ".venv*",
     "runs",
+    "modal_runs",
+    "horizon_lr_1500",
     "data",
     "presentation",
     "assignment",

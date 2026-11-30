@@ -6,7 +6,8 @@ import matplotlib.pyplot as plt
 
 RUNS_DIR = Path(__file__).resolve().parent.parent / "runs"
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
-RUNS = {path.parent.name: path.parent for path in sorted(RUNS_DIR.glob("*/metrics.jsonl"))}
+RUNS = {path.parent.name: path.parent for path in sorted(RUNS_DIR.glob("*/metrics.jsonl"))
+        if not path.parent.name.startswith("pilot_")}
 STAGE1, TOTAL, TOK_PER_STEP = 12817, 18310, 163840
 EXPECTED = {"linear": (0.75, 0.50, 0.25), "cosine": (0.854, 0.50, 0.146), "sqrt": (0.50, 0.293, 0.134)}
 
@@ -73,15 +74,27 @@ with (OUTPUT_DIR / "comparison.csv").open("w", newline="") as f:
     for s in all_steps:
         w.writerow([s, s * TOK_PER_STEP] + [curves[n].get(s, "") for n in names])
 
-fig, axes = plt.subplots(1, 2, figsize=(13, 4.5), layout="constrained")
-for ax, zoom in zip(axes, (False, True)):
-    for n in names:
-        pts = [(s, l) for s, l in sorted(curves[n].items()) if not zoom or s >= STAGE1]
-        ax.plot([s * TOK_PER_STEP / 1e9 for s, _ in pts], [l for _, l in pts], marker=".", linewidth=1, label=n)
-    ax.axvline(STAGE1 * TOK_PER_STEP / 1e9, color="gray", linestyle="--", alpha=.6)
-    ax.set(xlabel="Tokens (billions)", ylabel="Validation CE (nats)",
-           title="Full curve" if not zoom else "Cooldown zoom")
-    ax.grid(alpha=.25)
-    ax.legend()
+batch_size = (len(names) + 1) // 2
+groups = [names[i:i + batch_size] for i in range(0, len(names), batch_size)]
+fig, axes = plt.subplots(len(groups), 2, figsize=(13, 4.5 * len(groups)),
+                         layout="constrained", squeeze=False)
+for group, row in zip(groups, axes):
+    for ax, zoom in zip(row, (False, True)):
+        for n in group:
+            pts = [(s, l) for s, l in sorted(curves[n].items()) if not zoom or s >= STAGE1]
+            ax.plot([s * TOK_PER_STEP / 1e9 for s, _ in pts], [l for _, l in pts], marker=".", linewidth=1, label=n)
+        if zoom:
+            final_values = [(curves[n][TOTAL], n) for n in group if TOTAL in curves[n]]
+            if final_values:
+                loss, _ = min(final_values)
+                ax.annotate(f"{loss:.2f} nats",
+                            xy=(TOTAL * TOK_PER_STEP / 1e9, loss),
+                            xytext=(8, 0), textcoords="offset points", ha="left",
+                            va="center", annotation_clip=False)
+        ax.axvline(STAGE1 * TOK_PER_STEP / 1e9, color="gray", linestyle="--", alpha=.6)
+        ax.set(xlabel="Tokens (billions)", ylabel="Validation CE (nats)",
+               title="Full curve" if not zoom else "Cooldown zoom")
+        ax.grid(alpha=.25)
+        ax.legend()
 fig.savefig(OUTPUT_DIR / "comparison.png", dpi=150)
 print(f"\nSaved {OUTPUT_DIR / 'comparison.csv'} and {OUTPUT_DIR / 'comparison.png'}")

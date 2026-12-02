@@ -1,92 +1,88 @@
-# Track A — Fix 640:1 Variance Imbalance & BF16 Truncation in `_build_ple`
+# Track A experiment proposal — Scale MiniPLE's static PLE branch
 
-- **Team / authors:** Daniele Zu (2114393), Lorenzo Mercuri (2145783), Filippo Pierbattisti (2114213), Francesco Giammaria (2108040)
-- **Primary track:** A (Lower full-vocabulary validation CE at equal tokens, 0-parameter delta)
-- **One-sentence research question:** Does scaling the static PLE lookup `ple_embedding` by $\sqrt{d_{\text{model}}} = \sqrt{640} \approx 25.3$ in `_build_ple` eliminate the 640:1 variance imbalance and BF16 truncation against the contextual PLE branch, lowering frozen full-vocabulary next-token validation CE at `2,999,910,400` training tokens with zero parameter, VRAM, or throughput overhead?
+- **Team / authors** — [Track A team](PROPOSAL.md#team-and-common-protocol).
+- **Primary track** — A, scratch pretraining.
+- **Research question** — Can scaling the FP32 static PLE lookup by √d_model before casting reduce final frozen CE relative to the same PLE model with scaling disabled?
+- **Hypothesis and mechanism** — At initialization, the static lookup uses weight standard deviation 0.02 and the context projection sums normalized hidden features. Their expected amplitude imbalance can suppress static distinctions when adding the branches in BF16. `d_model` applies √640 before the cast. `ple_dim` applies √64 as an intermediate scaling dose. This is a hypothesis about branch balance and BF16 input sensitivity. Effective AdamW step ratios and trained branch RMS are unmeasured.
+- **Metric and falsification** — Compare `d_model` versus `none` at 2,999,910,400 actual exposures with the same frozen evaluator. Δ ≤ −0.010 nats with stable gradients and an improved static/context RMS balance supports the hypothesis. Δ ≥ +0.010 or persistent instability counts against it. Smaller differences are inconclusive. Use objectives with the same softmax regime when diagnosing the train–validation gap.
+- **Control and treatment** — `track_a_ple_scale_none` (`ple_scale_none`) is the family control. `track_a_ple_scale_d_model` (`ple_scale_d_model`) changes only the scaling option among the logged configuration fields. At full budget they share the H100 class, seed, data fingerprint, mixture, FFN, optimizer and linear WSD. The candidate replayed training after three interruptions.
+- **Parameters / expected VRAM** — 146,496,016 total, trainable and deployed, zero auxiliary and unchanged active parameter use. Scaling incurs an extra pre-cast multiply. No measured memory prediction is available. Both full logs show 19.29 GiB peak allocated.
+- **Starts and data** — Seed 1337 from random weights in all four recorded runs. The full candidate subsequently resumes its own checkpoints. See its ledger for inherited positions and replay. [Data provenance](PROPOSAL.md#data-provenance) gives the full and 200-update corpus fingerprints, hashes and source pins. No planned repeated exposure.
+- **Budget and schedule** — Full arms use the common 18,310-update plan. Recorded pilots completed 200 updates, 32,768,000 targets, with a 150/50 stable/cooldown split, mix beginning at 100 completed updates, 20 warmup updates and eval every 50. The older 1,500-update pilot plan remains unexecuted locally.
+- **GPU allocation and cost** — Both pilot and full pairs report H100 80GB HBM3. Course hardware authorization and all-attempt allocation hours are missing locally. For the candidate, the measured segment interval is a lower bound. Report restarts and replay separately.
+- **Pilot, correctness and ablation** — The 200-update candidate's trainer CE is 5.5953168869018555 versus 5.652327239513397 for its control. [PLE tests](../tests/test_ple_static_scale.py) passed for legacy parity, parameter count, initialization variance balance, BF16 sensitivity, checkpoint guards and launcher wiring. Compare static/context RMS at initialization and on the two final checkpoints and test `ple_dim` to assess the scale mechanism.
+- **Stopping and saving** — Save the exact-budget final at update 18,310 for a clean run. Preserve interrupted segments and count replay in any Track A attempt. Avoid resuming across different scale settings.
+- **Final evaluation and held-out plan** — Full control and candidate have reloaded frozen CE, zero-shot and [control](../evaluate/output/track_a_ple_scale_none_position_bucket_ce.json) / [candidate](../evaluate/output/track_a_ple_scale_d_model_position_bucket_ce.json) position diagnostics. A clean equal-exposure run and instructor-held-out evaluation remain pending for a causal claim.
+- **Primary code revisions** — Implementation `39c762ec14ddf901676d3d6f595de5e396eea41d` on base `b91efce5c10ee4cc61797ab78c853934f743faf0`, retained evidence `26c66952bf37dcd1df038e6ed1a22574419df606`. See `_build_ple` in [model.py](../model.py). Exact run and resume revisions are missing locally.
+- **Risks and decision** — Final CE improved from **3.009510323405266** to **2.9959704875946045** (Δ **−0.013540**, rounded). At least **268,697,600** targets were replayed. The candidate processed at least **3,268,608,000** targets across attempts, so the full result is promising but inconclusive under strict equal exposure.
 
-## Hypothesis and mechanism
+## Training commands
 
-In `MiniPLEModel._build_ple` (`model.py`), per-layer embeddings are formed as the sum of a static token lookup and a contextual projection:
-- **Static branch:** `ple_embedding` (`32,768 × 18 × 64 = 37,748,736` parameters, **25.8%** of the `146,496,016`-parameter model) is initialized with `std = 0.02` ($\text{Var} = 4 \times 10^{-4}$) and added unscaled in BF16.
-- **Contextual branch:** `contextual = ple_context_proj(ple_context_norm(token_emb))`, where `ple_context_norm` normalizes `token_emb` to unit RMS and `ple_context_proj` (`Linear(640, 18 × 64, bias=False)`) is initialized with `std = 0.02`. Consequently, at initialization `contextual` has $\text{std} = 0.02 \times \sqrt{640} \approx 0.506$ ($\text{Var} = 0.256$).
-
-This creates a **640:1 variance imbalance** (**25.3:1 amplitude ratio**) between the two branches at initialization:
-1. **BF16 precision loss (~5 bits truncated):** Adding a `std = 0.02` static vector to a `std = 0.506` contextual vector in BF16 (7-bit mantissa) shifts the static component down by $\log_2(\sqrt{640}) \approx 4.66$ bits, truncating ~5 bits of precision on every forward pass and suppressing fine-grained static token distinctions.
-2. **25.3× slower relative AdamW updates:** Unlike `token_embedding` (which is scaled by $\sqrt{d_{\text{model}}}$ in `forward`), `ple_embedding` receives no forward scale factor. Because `ple_embedding` and `ple_context_proj` are both trained with AdamW at the same peak LR (`6e-4`), the unscaled static branch's effective relative contribution to `ple` moves ~25.3× more slowly per step unless weights grow by ~25×.
-
-**Treatment (`--ple-static-scale d_model`, primary candidate):** Multiply the FP32 `ple_embedding` lookup by $\sqrt{d_{\text{model}}} = \sqrt{640} \approx 25.298$ *before* casting to `token_emb.dtype` (BF16), matching the $\sqrt{d_{\text{model}}}$ scaling already applied to `token_embedding` and restoring $\text{Var}(\text{static}) / \text{Var}(\text{contextual}) \approx 1.0$ at initialization.
-
-**Optional ablation (`--ple-static-scale ple_dim`):** Multiply by $\sqrt{\text{ple\_dim}} = \sqrt{64} = 8.0$ (giving an intermediate variance ratio `ple_dim / d_model = 0.1`) to test whether full variance matching (`d_model`) outperforms partial scaling (`ple_dim`).
-
-## Implementation contract
-
-- `MiniPLEConfig.ple_static_scale: str = "none"` in `model.py` with `choices = ("none", "d_model", "ple_dim")`, validated in `MiniPLEConfig.validate()`, and backward-compatible in `MiniPLEConfig.from_checkpoint()` (missing key defaults to `"none"`).
-- `train.py` and `scripts/train.sh` expose `--ple-static-scale <none|d_model|ple_dim>` (default `"none"`, env override `PLE_STATIC_SCALE`) and enforce resume compatibility in `train.py` (matching missing legacy keys to `"none"`).
-- When `ple_static_scale == "none"`, `_build_ple` preserves bit-exact baseline behavior.
-
-## Primary test, controls, and falsification criteria
-
-- **Primary metric:** Frozen full-vocabulary next-token CE (in nats) on the first `128 × 2048 = 262,144` targets of `baselines/validation/val_l2.bin`, scored with `scripts/evaluate_loss.py --batch-size 20`.
-- **Target & comparison:** Compare $\Delta = \text{CE}(\text{d\_model}) - \text{CE}(\text{matched control})$ at exactly `2,999,910,400` tokens (`18,310` updates) on the same reconstructed `data/ultrafineweb_3b` corpus. The historical 3B reference `3.0081611946225166` is reported for context only.
-- **Falsification criteria:**
-  - $\Delta \le -0.010$ nats with stable gradients (and improved `RMS(static)/RMS(contextual)` balance without excessive train–val overfitting): hypothesis supported.
-  - $-0.010 < \Delta < +0.010$ nats: inconclusive / within single-seed noise band.
-  - $\Delta \ge +0.010$ nats, persistent gradient spikes, or a widened train–val gap from over-parameterized static memorization that hurts validation CE: hypothesis falsified.
-- **Mechanism diagnostics:**
-  1. `RMS(static) / RMS(contextual)` in `_build_ple` at initialization (expected `~0.0395` for `"none"`, `~1.0` for `"d_model"`, `~0.316` for `"ple_dim"`) and on trained checkpoints.
-  2. Train–val CE gap (`train_loss` vs frozen `val_loss`) across training to verify whether higher static capacity/effective LR induces memorization or generalizes cleanly.
-- **Local checkpoint availability check (read-only):** `baselines/3b/final_l3_mix.pt` is not present locally (only `baselines/3b/` logs, metadata, and plots are checked in), whereas local student checkpoints exist in `runs/` (including `runs/pilot_5070ti/final_l3_mix.pt`, `runs/cooldown_cosine/final_l3_mix.pt`, `runs/cooldown_sqrt/final_l3_mix.pt`, and `runs/track_a_swiglu_d2048/final_l3_mix.pt`). Therefore, the zero-cost `RMS(static)/RMS(contextual)` diagnostic on the official 3B reference awaits downloading `baselines/3b/final_l3_mix.pt` (`scripts/download_checkpoints.py --checkpoint 3b`), or can be measured locally on `runs/pilot_5070ti/final_l3_mix.pt` without GPU training.
-- **Controls held fixed:** Random initialization (`seed=1337`), `146,496,016` total/trainable/active parameters (**0-parameter delta**), zero extra VRAM or throughput cost, batch geometry (`20 × 4 × 2048`), data order, `pr360` + `--full-softmax-at-decay`, `lr=6e-4`, `muon_lr=8e-4`, `wd=0.1`, linear cooldown, and frozen `128 × 2048` validation grid every `250` updates.
-
-## Experiment ledger
-
-All Experiment 2 runs are planned (zero training tokens and zero GPU-hours consumed). Base revision: `b91efce5c10ee4cc61797ab78c853934f743faf0` plus the Experiment 2 `ple_static_scale` changes.
-
-| Run | Change / hypothesis | Seed | Tokens | GPU-hours | Result / status | Next decision |
-|---|---|---:|---:|---:|---|---|
-| pilot-control | `--ple-static-scale none` (1,500-step pilot) | 1337 | 245,760,000 | — | Planned | Establish matched pilot CE & `RMS(static)/RMS(contextual)` |
-| pilot-d_model | `--ple-static-scale d_model` ($\sqrt{640}$, 1,500-step pilot) | 1337 | 245,760,000 | — | Planned | Promote to full 3B if stable and beats `pilot-control` |
-| pilot-ple_dim | `--ple-static-scale ple_dim` ($\sqrt{64}$, optional 1,500-step ablation) | 1337 | 245,760,000 | — | Planned | Compare partial vs full variance matching |
-| full-control | `--ple-static-scale none` (3B control) | 1337 | 2,999,910,400 | — | Planned | Establish matched full-budget CE on same corpus |
-| full-d_model | `--ple-static-scale d_model` ($\sqrt{640}$, primary 3B candidate) | 1337 | 2,999,910,400 | — | Planned | Test `-0.010`-nat criterion vs `full-control` |
-
-## CPU checks, bounded 1,500-step pilot, and exact commands
-
-Run CPU verification before allocating GPU time:
+The literal historic argv and per-attempt patches are **Missing locally**. These reproduce the recorded configurations via the current launcher. Retain the report for the matching short and full corpora.
 
 ```bash
-python3 scripts/check_starter.py
-python3 scripts/verify_artifacts.py --checkpoints none
-python -m unittest discover -s tests -v
+modal run modal_run.py --action prepare --pilot
+modal run --detach modal_run.py --action train --pilot --gpu H100 --run-name pilot_ple_scale_none --ple-static-scale none
+modal run --detach modal_run.py --action train --pilot --gpu H100 --run-name pilot_ple_scale_d_model --ple-static-scale d_model
+modal run --detach modal_run.py --action train --pilot --gpu H100 --run-name pilot_ple_scale_ple_dim --ple-static-scale ple_dim
+
+modal run modal_run.py --action prepare
+modal run --detach modal_run.py --action train --gpu H100 --run-name track_a_ple_scale_none --ple-static-scale none
+modal run --detach modal_run.py --action train --gpu H100 --run-name track_a_ple_scale_d_model --ple-static-scale d_model
 ```
 
-Because `train.py` validates `mix_start_tokens` against the prepared `metadata.json`, prepare a dedicated pilot directory (`data/ple_static_scale_1500`) and reuse its exact bytes across all 1,500-step pilot arms (`1,000` Stage-1 updates + `500` cooldown updates = `245,760,000` tokens):
+The recorded three resumes used the same candidate configuration with `--resume latest`. The saved files called `latest.pt` were overwritten as training advanced. Each old resume input's SHA256 is **Missing locally**. The logged positions at restart are 9,000, 10,000 and 10,000 updates. The previous 1,500-update plan can be reproduced with the [matched short schedule](PROPOSAL_HORIZON_LR.md#training-commands) using `--ple-static-scale` and a fresh output directory for each arm.
+
+The earlier 1,500-step plan was superseded by the documented 200-step pilots for `none` and `d_model`. Its planned Linux template is retained here for any resumption of that screen.
 
 ```bash
 pilot=data/ple_static_scale_1500
 python prepare_data.py --out-dir "$pilot" --stage1-tokens 163840000 \
   --decay-tokens 81920000 --mix-start-tokens 116981760
 python train.py --data-dir "$pilot" --validate-data-only
-
-run_pilot() {
-  GPU_ID="${GPU_ID:-0}" DATA_DIR="$pilot" OUT_DIR="runs/ple_static_pilot_$1" \
+for scale in none d_model ple_dim; do
+  DATA_DIR="$pilot" OUT_DIR="runs/ple_static_pilot_$scale" \
     STAGE1_TOKENS=163840000 DECAY_TOKENS=81920000 MIX_START_TOKENS=116981760 \
-    WARMUP_TOKENS=10000000 bash scripts/train.sh --ple-static-scale "$1"
-}
-run_pilot none
-run_pilot d_model
-# Optional ablation:
-run_pilot ple_dim
+    WARMUP_TOKENS=10000000 bash scripts/train.sh --ple-static-scale "$scale"
+done
 ```
 
-Compare frozen validation CE at steps `1,000`, `1,250`, and `1,500`, along with `grad_norm` stability and train–val CE gap in `metrics.jsonl`. Promote `d_model` to the full `2,999,910,400`-token run on the shared `data/ultrafineweb_3b` corpus only if it is stable and improves over `pilot-control`:
+## Experiment ledger
 
-```bash
-GPU_ID=0 OUT_DIR=runs/ple_static_control bash scripts/train.sh --ple-static-scale none
-GPU_ID=0 OUT_DIR=runs/ple_static_d_model bash scripts/train.sh --ple-static-scale d_model
-# Equivalent direct train.py invocation (e.g., for custom launchers):
-# python train.py --data-dir data/ultrafineweb_3b --out-dir runs/ple_static_d_model \
-#   --ple-static-scale d_model --full-softmax-at-decay --seed 1337
-```
+Exact historical launch strings, run revision/diffs and prepared corpus metadata file hashes are **Missing locally** for recorded runs unless stated. Logs preserve the effective arguments and corpus fingerprint. [Data hashes and schedule](PROPOSAL.md#data-provenance) · [Timing boundaries](PROPOSAL.md#team-and-common-protocol). Peak is the largest logged allocated value in GiB. Throughput is measured in targets/s over the final logged training window. End-to-end throughput remains unreported. GPU-hours are derived from trainer timestamps. The 200-update pilot scores come from the trainer's frozen validation routine. Standalone pilot scorer JSONs and pilot benchmarks are **Missing locally**.
 
-Evaluate full-budget checkpoints on the frozen protocol (`scripts/evaluate_loss.py --batch-size 20`) and the four-task suite (`scripts/evaluate.py --batch-size 8`), and record final results in `templates/result.json` and `templates/REPORT.md`.
+| Run | Change | Seed | Checkpoint targets | Actual exposures | GPU / logged GPU-hours | Peak GiB / final targets/s | Frozen CE | Status and next decision |
+|---|---|---:|---:|---|---|---|---:|---|
+| [pilot_ple_scale_none](../runs/pilot_ple_scale_none/metrics.jsonl) | No PLE scale, 200-update control | 1337 | 32,768,000 | 32,768,000 | H100 80GB HBM3 / 0.46723 | 19.29 / 424844.46 | 5.652327239513397 (trainer only) | risultato inconclusivo · control. Match short-schedule diagnostics. |
+| [pilot_ple_scale_d_model](../runs/pilot_ple_scale_d_model/metrics.jsonl) | √640 PLE scale, 200-update pilot | 1337 | 32,768,000 | 32,768,000 | H100 80GB HBM3 / 0.18057 | 19.30 / 424330.35 | 5.5953168869018555 (trainer only) | miglioramento · exploratory pilot. Use the full pair with its replay caveat. |
+| [track_a_ple_scale_none](../runs/track_a_ple_scale_none/metrics.jsonl) | No PLE scale, full budget | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 2.41558 | 19.29 / 418650.60 | [3.009510323405266](../evaluate/output/track_a_ple_scale_none_validation_check.json) | risultato inconclusivo · control. Retain as PLE comparator. |
+| [track_a_ple_scale_d_model](../runs/track_a_ple_scale_d_model/metrics.jsonl) | √640 PLE scale, full budget | 1337 | 2,999,910,400 | ≥ 3,268,608,000 | H100 80GB HBM3 / ≥ 2.27124 | 19.29 / 429858.86 | [2.9959704875946045](../evaluate/output/track_a_ple_scale_d_model_validation_check.json) | risultato inconclusivo · replayed candidate. Repeat without replay if pursuing PLE. |
+
+| Run | Recorded corpus path | Initialization / interruption / resume | Final checkpoint SHA256 | Zero-shot evidence |
+|---|---|---|---|---|
+| `pilot_ple_scale_none` | `/vol/data/pilot_32m` | Scratch, zero inherited, no logged resume. | `8c66d8e995c41e05133a5c6f1b11cd7b19e23bac4d7e71c8e07e659810c5b817` | Missing locally |
+| `pilot_ple_scale_d_model` | `/vol/data/pilot_32m` | Scratch, zero inherited, no logged resume. | `da4c84be458908666b9a3c2f9610c7cd55467a617fb43cffdeeedc0e25bc7f75` | Missing locally |
+| `track_a_ple_scale_none` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `f5c36abad36cb0d80077621b4fa1f757c19b524b2ed8833aafcdbffb07ed18e2` | [Four tasks](../evaluate/output/track_a_ple_scale_none_evaluation.json) |
+| `track_a_ple_scale_d_model` | `/vol/data/ultrafineweb_3b` | Scratch then same-run `latest.pt` at 9,000, 10,000 and 10,000. At least 268,697,600 replayed tokens. Historical resume SHAs Missing locally. | `e35290cb00ab0bc3bf92813091ebd143d74a0f7ad424a880777c92c82c9369a5` | [Four tasks](../evaluate/output/track_a_ple_scale_d_model_evaluation.json) |
+
+### Interrupted segments for `track_a_ple_scale_d_model`
+
+| Start after update | Resume inherited targets | Last logged update | Logged duration (s) | Replay into next segment from logged updates |
+|---:|---:|---:|---:|---:|
+| 0 | 0 | 9,780 | 3558.220 | ≥ 127,795,200 |
+| 9,000 | 1,474,560,000 | 10,430 | 764.123 | ≥ 70,451,200 |
+| 10,000 | 1,638,400,000 | 10,430 | 397.754 | ≥ 70,451,200 |
+| 10,000 | 1,638,400,000 | 18,310 | 3456.369 | None after completion |
+
+Abrupt-stop tails, interruption cause, previous checkpoint SHA256s and total billed GPU time are **Missing locally**. A logged last update gives a lower bound. Keep interrupted rows and final trajectory rows in the raw evidence.
+
+### Planned or deferred runs
+
+For planned rows, consumed tokens, measured GPU-hours, CE, peak VRAM, throughput and checkpoint SHA256 are **Not yet run** in the local record. Planned scratch runs start at zero inherited tokens and expect no restart. Frozen reference hashes follow the common protocol. Prepared manifest file hashes are pending. The linear replay instead requires the recorded 12,817-step root and its missing SHA256.
+
+| Run | Configuration | Planned seed | Planned targets | Status and next decision |
+|---|---|---:|---|---|
+| `pilot_ple_scale_ple_dim` | Partial √64 PLE dose | 1337 | 32,768,000 | Planned / Not yet run. Run with same short corpus for a dose test if pursuing PLE. |
+| `ple_static_pilot_none` | Earlier 1,500-step PLE control | 1337 | 245,760,000 | Planned / Not yet run. Superseded by recorded 200-step pilot. |
+| `ple_static_pilot_d_model` | Earlier 1,500-step full-scale PLE pilot | 1337 | 245,760,000 | Planned / Not yet run. Superseded by recorded 200-step pilot. |
+| `ple_static_pilot_ple_dim` | Earlier 1,500-step partial-scale PLE pilot | 1337 | 245,760,000 | Planned / Not yet run. Deferred. No 1,500-step PLE results on file. |

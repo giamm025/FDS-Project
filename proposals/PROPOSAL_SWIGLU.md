@@ -1,101 +1,60 @@
-# Experiment proposal — Experiment 1: Iso-Parameter SwiGLU FFN
+# Track A experiment proposal — Iso-parameter SwiGLU FFN
 
-- **Team / authors:** Daniele Zu (2114393), Lorenzo Mercuri (2145783), Filippo Pierbattisti (2114213), Francesco Giammaria (2108040)
-- **Primary track:** A (Lower full-vocabulary validation CE at equal tokens)
+- **Team / authors** — [Track A team](PROPOSAL.md#team-and-common-protocol).
+- **Primary track** — A, scratch pretraining.
+- **Research question** — Does an iso-parameter SwiGLU FFN lower exact-budget frozen CE compared with ReLU²?
+- **Hypothesis and mechanism** — Replace two bias-free ReLU² matrices at width 3,072 with three bias-free SwiGLU matrices at width 2,048. A SiLU gate modulates a parallel up projection before the down projection. The residual output projection is zero-initialized in both arms. Gating may improve feature selection. Matrix shapes and Muon update geometry also change, so the treatment is the whole FFN design at equal parameter count. [Shazeer, arXiv:2002.05202v1](https://arxiv.org/abs/2002.05202v1) · [So et al., arXiv:2109.08668v2](https://arxiv.org/abs/2109.08668v2)
+- **Metric and falsification** — Compare final frozen CE at exactly 2,999,910,400 targets. Δ ≤ −0.010 nats supports the hypothesis, Δ ≥ +0.010 is a deterioration, and the interval between them is inconclusive. The historical CE is separate context.
+- **Control and treatment** — The intended control uses ReLU², `d_ff=3072`, on the same L4, corpus, seed, data order, BF16/compiler settings and PR360/WSD recipe. `track_a_swiglu_d2048` used `swiglu` and `2048`. The same-fingerprint H100 ReLU² control and the RTX 5070 Ti reference are exploratory comparisons. A matched L4 control is **Not yet run** in the local record.
+- **Parameters / expected VRAM** — 146,496,016 total, trainable and deployed, zero auxiliary, and the same active parameter count under a shared accounting convention. Each arm has 70,778,880 FFN matrix weights across 18 layers plus 11,520 FFN norm weights. Gate and up activations affect memory independently of parameter count. The full L4 run logged a 19.26 GiB allocated peak.
+- **Start / data / budget** — Random weights, seed 1337, zero inherited targets, no recorded resume on the full run. See [data provenance](PROPOSAL.md#data-provenance) for the Modal 3B fingerprint and the common hashes. The 200-update pilot uses 32,768,000 planned targets and a separate short schedule. The full run kept the 250-update grid, PR360 before cooldown and full CE during cooldown.
+- **GPU allocation and cost** — One L4 for the full run. Exact allocation approval, training-process and billed GPU-hours, and prep costs are missing locally. For the completed run, use the measured interval in the ledger.
+- **Pilot, correctness and ablation** — The previous proposal reports a `pilot_swiglu` run completed before the main run. Raw pilot artifacts are missing locally. [SwiGLU tests](../tests/test_swiglu.py) passed, covering iso-parameter and optimizer-group counts, gate equations, causal forward behavior, gradients, accumulation and resume guards. ReGLU² width 2,048 holds gating and FFN geometry fixed while changing its activation. It was deferred after screening.
+- **Stopping and saving** — Save the pilot and final checkpoint at their planned budgets. Keep all failed pilots and stop an unstable run on nonfinite loss or persistent failures.
+- **Final evaluation and held-out plan** — The full SwiGLU artifact has reloaded frozen CE and unlimited four-task results. Use the [common commands](PROPOSAL.md#final-artifacts-and-reproduction) and retain task metrics and standard errors. Instructor-held-out evaluation is pending.
+- **Primary code revisions** — Implementation origin `0ed31c09bcbdfe223080b53f4a764d11034ff7bf` and [model implementation](../model.py). Git `65091f5fc880117383fd9c253ef8ce8eb9611362` archives derived curves. Exact model launch source and diff are missing locally.
+- **Risks and decision** — SwiGLU scored **3.0135404616594315**. Its differences versus the H100 ReLU² PLE control and local `pilot_5070ti` are **+0.004030** and **+0.004656** nats respectively, rounded. With unmatched training hardware and small effects, classify it as a numerical negative and inconclusive. Keep the result and defer ReGLU² unless the FFN study is reopened.
 
-- **One-sentence research question:** Does replacing MiniPLE's un-gated `ReLU²` MLP (`d_ff = 3072`) with an iso-parameter gated `SwiGLU` FFN (`d_ff = 2048`, 0-parameter delta) lower frozen full-vocabulary next-token validation CE after 2,999,910,400 training tokens?
+## Training commands
 
-- **Hypothesis and mechanism:**
-  - **Control (`relu2`, `d_ff = 3072`):** Each of the 18 blocks uses `ReLU2MLP` with two bias-free linear layers (`fc1: 640 → 3072`, `fc2: 3072 → 640`) and `F.relu(h).square()`. Total FFN linear weights across 18 layers: $18 \times 2 \times 640 \times 3072 = 70{,}778{,}880$ (plus $18 \times 640 = 11{,}520$ `RMSNorm` weights = $70{,}790{,}400$).
-  - **Treatment (`swiglu`, `d_ff = 2048`):** Replace `ReLU2MLP` with `SwiGLUMLP` using three bias-free linear layers (`w_gate: 640 → 2048`, `w_up: 640 → 2048`, `w_down: 2048 → 640`) and multiplicative gating $\text{SwiGLU}(x) = (\text{SiLU}(W_{\text{gate}}\hat{x}) \odot W_{\text{up}}\hat{x}) W_{\text{down}}$, zero-initializing `w_down.weight` to match `fc2.weight`. Total FFN linear weights: $18 \times 3 \times 640 \times 2048 = 70{,}778{,}880$ (plus $11{,}520$ `RMSNorm` weights = $70{,}790{,}400$).
-  - **Mechanism:** Smooth multiplicative gating (`SiLU` gate modulating a linear projection) can express input-dependent feature routing more efficiently per parameter than un-gated `ReLU²`. Conversely, `ReLU²` has strong activation sparsity and a 50% wider intermediate width (`3072` vs `2048`), and `MuonAdamW` orthogonalizes three `[2048, 640]`/`[640, 2048]` matrices instead of two `[3072, 640]`/`[640, 3072]` matrices — making this a genuine scientific test.
-  - **Optional mechanism ablation (`reglu2`, `d_ff = 2048`, if GPU budget permits):** $\text{ReGLU}^2(x) = (\text{ReLU}(W_{\text{gate}}\hat{x})^2 \odot W_{\text{up}}\hat{x}) W_{\text{down}}$ to separate *multiplicative gating* from *SiLU vs. ReLU²*.
+Exact historic outer argv is **Missing locally**. These current Modal commands reproduce the recorded SwiGLU configuration and specify the originally used L4. Run preparation before training. The prospective controls and ablation use the same prepared bytes.
 
-- **Primary metric and exact success criterion:**
-  - Primary metric: frozen full-vocabulary next-token CE (in nats) on the first `128 × 2048 = 262,144` targets of `baselines/validation/val_l2.bin`, scored with `scripts/evaluate_loss.py`.
-  - Comparison: $\Delta = \text{CE}(\text{SwiGLU}) - \text{CE}(\text{matched ReLU}^2\text{ control})$ on the exact same reconstructed `data/ultrafineweb_3b` corpus. Historical 3B reference `3.0081611946225166` is reported for context only (different historical training slices).
-  - Decision rule (consistent with our Track A protocol):
-    - $\Delta \le -0.01$ nats: hypothesis supported (SwiGLU improves equal-token quality).
-    - $-0.01 < \Delta < +0.01$ nats: inconclusive / within single-seed noise band.
-    - $\Delta \ge +0.01$ nats: hypothesis falsified (SwiGLU performs worse than `ReLU²` at iso-parameters).
+```bash
+modal run modal_run.py --action prepare --pilot
+modal run --detach modal_run.py --action train --gpu L4 --pilot --run-name pilot_swiglu --ffn-type swiglu --d-ff 2048
+modal run modal_run.py --action prepare
+modal run --detach modal_run.py --action train --gpu L4 --run-name track_a_swiglu_d2048 --ffn-type swiglu --d-ff 2048
+modal run --detach modal_run.py --action train --gpu L4 --run-name track_a_control_l4 --ffn-type relu2 --d-ff 3072
+modal run --detach modal_run.py --action train --gpu L4 --run-name track_a_reglu2_d2048 --ffn-type reglu2 --d-ff 2048
+```
 
-- **Control and treatment (what changes, what is held fixed):**
-  - **Held fixed:** reconstructed `data/ultrafineweb_3b` corpus, frozen tokenizer (`78025606...`) and validation stream (`cd9b0e5c...`), seed (`1337`), token budget (`2,999,910,400`), batch geometry (`micro_batch=20`, `grad_accum=4`, `seq_len=2048`, `163,840` tokens/update), WSD linear cooldown schedule, sampled softmax (`pr360` + `--full-softmax-at-decay`), attention layout (`GGLLLGLLLGLLLGLLLG`, `local_window=256`, global NoPE, learned sinks), PLE (`ple_dim=64`), optimizer (`MuonAdamW`, `lr=6e-4`, `muon_lr=8e-4`, `wd=0.1`, `momentum=0.95`, `ns_steps=5`).
-  - **Changed (single factor):** `--ffn-type swiglu --d-ff 2048` vs control `--ffn-type relu2 --d-ff 3072`.
-
-- **Parameters (total / trainable / active / auxiliary; expected peak VRAM):**
-  - **Total / Trainable / Deployed / Active-per-token:** `146,496,016` / `146,496,016` / `146,496,016` / `146,496,016` (**0-parameter delta** vs baseline; well inside the ±10% band `131,846,415–161,145,617`).
-  - **Auxiliary / extra parameters:** `0`.
-  - **Optimizer parameter split:** identical to baseline (`Muon` hidden 2D matrices = exact same count; `AdamW` embeddings/norms/sinks = exact same count).
-  - **FFN matmul FLOPs/token:** identical ($3 \times 640 \times 2048 = 2 \times 640 \times 3072 = 3{,}932{,}160$ MACs per layer per token); small extra elementwise cost for `SiLU` + multiply.
-  - **Expected peak VRAM:** comparable to baseline control (slightly lower peak intermediate activation width `2048` vs `3072`, with one extra saved tensor `w_gate(h)` / `w_up(h)` per block before gating; measure and report actual `peak X.XX GiB` from `train.log`).
-
-- **Starting seed or checkpoint SHA256 and inherited training budget:**
-  - Starts from **random initialization** with `--seed 1337` (inherited training budget: `0` tokens).
-  - Cannot be resumed from a `relu2` Stage-1 checkpoint (guarded by `validate_resume_model_config` in `train.py`).
-
-- **Data sources/revisions, tokenizer, splits, mixture, planned repeat exposure:**
-  - Reconstructed locally via `prepare_data.py` into `data/ultrafineweb_3b` (same frozen corpus as the matched `relu2` control).
-  - Frozen `baselines/validation/tokenizer.json` (SHA256 `78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272`) and `baselines/validation/val_l2.bin` (SHA256 `cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8`).
-  - Document-disjoint `format_version=2` packing; 0 planned repeats; unchanged 75/12.5/12.5 stable mix (from update 9,155) and 50/25/25 cooldown mix (from update 12,817).
-
-- **Training token budget, evaluation grid, learning-rate schedule:**
-  - Exact budget: `2,999,910,400` predicted tokens (`18,310` updates × `163,840` tokens/update): Stage 1 = `12,817` updates (`2,099,937,280` tokens), Cooldown = `5,493` updates (`899,973,120` tokens).
-  - Evaluation grid: every `250` updates (`40,960,000` tokens) plus final update `18,310`.
-  - LR schedule: linear warmup (`10,000,000` tokens / `62` steps) → stable peak (`lr=6e-4`, `muon_lr=8e-4`) → linear decay to `0` (`--decay-shape linear`).
-
-- **GPU model/allocation, estimated per-run and total GPU-hours:**
-  - Single GPU run (on allocated RTX 3090 24 GB or local single GPU — record exact GPU UUID/model, driver, PyTorch/CUDA/FlashAttention/Liger versions, and peak VRAM in final report).
-  - Estimated ~11–13 GPU-hours per full 3B scratch run (depending on hardware and whether `--grad-checkpointing` is needed on 16 GB VRAM).
-
-- **Pilot, correctness check, and ablation:**
-  - **Pre-run CPU checks (no GPU):**
-    1. `python3 scripts/check_starter.py`
-    2. `python3 scripts/verify_artifacts.py --checkpoints none`
-    3. `python -m unittest discover -s tests -v` (includes `tests/test_swiglu.py`: exact `146,496,016` param count, zero-init residual output, `SwiGLU`/`ReGLU²` formula check, causality, gradient flow & accumulation equivalence, `MuonAdamW` group assignment parity, legacy checkpoint compatibility, 2-step resume equivalence, and resume mismatch guards).
-  - **Bounded GPU pilot (recommended before committing full 3B run):** short 100–250 step check on target GPU verifying compilation (`torch.compile`), zero NaNs, peak VRAM, and tokens/sec vs matched `relu2` control.
-  - **Ablation (optional if budget permits):** `--ffn-type reglu2 --d-ff 2048` isolates gating from activation choice (`ReLU²` vs `SiLU`).
-
-- **Stopping conditions and target-checkpoint saving:**
-  - Train to exact update `18,310` (`2,999,910,400` tokens), saving `final_l3_mix.pt` (plus periodic `latest.pt` every `1,000` updates, `mix_start.pt`, and `stage1_end.pt`). Stop immediately on non-finite loss/gradients or OOM and record failed pilots honestly in the ledger.
-
-- **Final evaluation / untouched test plan:**
-  - Exact frozen CE check: `python scripts/evaluate_loss.py --checkpoint runs/track_a_swiglu_d2048/final_l3_mix.pt --batch-size 20 --out benchmark/output/track_a_swiglu_d2048_validation_check.json`
-  - Full 4-task zero-shot benchmarks (no `--limit`): `python scripts/evaluate.py --checkpoint runs/track_a_swiglu_d2048/final_l3_mix.pt --data-dir baselines/validation --batch-size 8 --out benchmark/output/track_a_swiglu_d2048_evaluation.json`
-  - Curve, log-integrity, VRAM/throughput, and Δ-CE analysis: `python evaluate/confronta_swiglu.py --control runs/<control_dir> --runs runs/<control_dir> runs/track_a_swiglu_d2048` and `python loss_plots.py runs/track_a_swiglu_d2048`.
-
-- **Exact launch commands (for the GPU machine):**
-  ```bash
-  # 1. Verify prepared data on CPU before GPU launch
-  python train.py --data-dir data/ultrafineweb_3b --validate-data-only
-
-  # 2. Matched control (if not already run on the same reconstructed data/ultrafineweb_3b)
-  GPU_ID=0 OUT_DIR=runs/track_a_control_relu2 bash scripts/train.sh --ffn-type relu2 --d-ff 3072
-
-  # 3. Experiment 1: Iso-Parameter SwiGLU FFN (d_ff=2048)
-  GPU_ID=0 OUT_DIR=runs/track_a_swiglu_d2048 bash scripts/train.sh --ffn-type swiglu --d-ff 2048
-
-  # 4. Optional mechanism ablation: Iso-Parameter ReGLU^2 FFN (d_ff=2048)
-  GPU_ID=0 OUT_DIR=runs/track_a_reglu2_d2048 bash scripts/train.sh --ffn-type reglu2 --d-ff 2048
-  ```
-
-- **Primary references and code revisions:**
-  - Shazeer (2020), *GLU Variants Improve Transformer* (arXiv:2002.05202).
-  - So et al. (2021), *Primer: Searching for Efficient Transformers for Language Modeling* (arXiv:2109.08668 — `ReLU²`).
-  - Jordan et al. (2024) / Liu et al. (2025, Moonlight, arXiv:2502.16982) for `MuonAdamW`.
-  - Base repository: `spindro/miniple-challenge` v1.0.2 (record exact commit hash and `git diff` patch before launch).
-
-- **Known risks or uncertainties:**
-  - Single seed (`1337`) yields a preliminary observation unless budget allows additional seeds (`1338`, `1339`).
-  - Public `128 × 2048` validation set is a development set; label claims accordingly until instructor held-out evaluation is available.
-  - Extra elementwise ops (`SiLU` + multiply) and an extra linear launch per layer may slightly reduce `tokens/s` vs `ReLU2MLP`; report wall time alongside quality.
-  - If running on a 16 GB GPU (e.g., RTX 5070 Ti instead of 24 GB RTX 3090), verify VRAM in a short pilot first and match `--grad-checkpointing` / `--ce-chunk-size` identically between control and candidate if needed.
+The earlier proposal reports `pilot_swiglu` at 32,768,000 targets, seed 1337, trainer CE 5.7157, peak 19.26 GiB and roughly 41.5k sampled / 37.1k full-mode tok/s. These are legacy proposal entries. The exact pilot command, checkpoint, CE JSON, logs and GPU-hours are **Missing locally**. [Curve and diagnostics](../evaluate/output/confronta_swiglu.csv) compare with the RTX 5070 Ti run and are exploratory.
 
 ## Experiment ledger
 
-| Run | Change / hypothesis | Seed | Tokens | GPU-hours | Result / status | Next decision |
-|---|---|---:|---:|---:|---|---|
-| `pilot_5070ti` (`relu2`, `d_ff=3072`, reference) | Reconstructed-corpus scratch baseline (RTX 5070 Ti; pending matched L4 control) | 1337 | 2,999,910,400 | — | Frozen CE `3.008891` (reconstructed-corpus reference; historical 3B ref `3.008161`) | Reference CE for Δ (run matched L4 control if needed) |
-| `pilot_swiglu` (`swiglu`, `d_ff=2048`) | Bounded 200-step pilot (Modal L4) | 1337 | 32,768,000 | — | Completed cleanly: peak VRAM `19.26 GiB`, final val CE `5.7157` (ppl `303.60`), ~41.5k tok/s sampled / ~37.1k tok/s full softmax | Proceeded to full 3B run |
-| `track_a_swiglu_d2048` (`swiglu`, `d_ff=2048`) | Exp 1: Iso-parameter SwiGLU FFN (0 param delta, Modal L4; ckpt SHA256 `a3ec2ac89bae6d7964766c8312923e6d8100d44b9de2a80c808028d4cd9dffe9`) | 1337 | 2,999,910,400 | 21.66 | Peak VRAM `19.26 GiB`; verified frozen CE `3.013540` (ppl `20.36`, Colab L4 `evaluate_loss.py --batch-size 20`); 4-task zero-shot (Colab L4, `limit=null`): HellaSwag `acc_norm` `32.51% ± 0.47%` (`acc` `29.66%`), PIQA `acc` `63.22% ± 1.13%` (`acc_norm` `62.35%`), ARC-Easy `acc` `53.16% ± 1.02%` (`acc_norm` `47.22%`), ARC-Challenge `acc_norm` `25.26% ± 1.27%` (`acc` `22.87%`) | Negative/inconclusive vs `pilot_5070ti` (`3.008891`, Δ `+0.00465`, within ±0.01) and historical 3B ref (`3.008161`, Δ `+0.00538`); do not adopt SwiGLU |
-| `reglu2` ablation (`reglu2`, `d_ff=2048`) | Optional: Gating vs SiLU ablation | 1337 | 2,999,910,400 | — | Skipped / optional | Not run given negative/inconclusive SwiGLU result |
+Exact historical launch strings, run revision/diffs and prepared corpus metadata file hashes are **Missing locally** for recorded runs unless stated. Logs preserve the effective arguments and corpus fingerprint. [Data hashes and schedule](PROPOSAL.md#data-provenance) · [Timing boundaries](PROPOSAL.md#team-and-common-protocol). Peak is the largest logged allocated value in GiB. Throughput is measured in targets/s over the final logged training window. End-to-end throughput remains unreported. GPU-hours are derived from trainer timestamps. The H100 and RTX runs below are exploratory control rows. The primary L4 match is still planned.
+
+| Run | Change | Seed | Checkpoint targets | Actual exposures | GPU / logged GPU-hours | Peak GiB / final targets/s | Frozen CE | Status and next decision |
+|---|---|---:|---:|---|---|---|---:|---|
+| [pilot_5070ti](../runs/pilot_5070ti/metrics.jsonl) | Local linear ReLU² reference, full budget | 1337 | 2,999,910,400 | 2,999,910,400 | RTX 5070 Ti (previous proposal) / 11.03939 | 4.48 / 76532.79 | [3.008884519338608](../evaluate/output/pilot_5070ti_validation_check.json) | risultato inconclusivo · reference. Use as exploratory cooldown comparison. |
+| [track_a_ple_scale_none](../runs/track_a_ple_scale_none/metrics.jsonl) | No PLE scale, full budget | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 2.41558 | 19.29 / 418650.60 | [3.009510323405266](../evaluate/output/track_a_ple_scale_none_validation_check.json) | risultato inconclusivo · control. Retain as PLE comparator. |
+| [track_a_swiglu_d2048](../runs/track_a_swiglu_d2048/metrics.jsonl) | SwiGLU FFN, width 2048 | 1337 | 2,999,910,400 | 2,999,910,400 | L4 / 21.66157 | 19.26 / 35605.66 | [3.0135404616594315](../evaluate/output/track_a_swiglu_d2048_validation_check.json) | risultato inconclusivo · numerical deterioration. Defer ReGLU² and recover pilot evidence. |
+
+| Run | Recorded corpus path | Initialization / interruption / resume | Final checkpoint SHA256 | Zero-shot evidence |
+|---|---|---|---|---|
+| `pilot_5070ti` | `data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `ae1680185dcbd4d31d0f0d37da211c611ab6172bec781d3d82cbb208cced9ddf` | [Four tasks](../evaluate/output/pilot_5070ti_evaluation.json) |
+| `track_a_ple_scale_none` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `f5c36abad36cb0d80077621b4fa1f757c19b524b2ed8833aafcdbffb07ed18e2` | [Four tasks](../evaluate/output/track_a_ple_scale_none_evaluation.json) |
+| `track_a_swiglu_d2048` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `a3ec2ac89bae6d7964766c8312923e6d8100d44b9de2a80c808028d4cd9dffe9` | [Four tasks](../evaluate/output/track_a_swiglu_d2048_evaluation.json) |
+
+| Run | Config and seed | Targets | GPU-hours | Result and action |
+|---|---|---|---|---|
+| `pilot_swiglu` | L4, SwiGLU seed 1337 and no inherited budget in the previous proposal. Actual corpus fingerprint and resume history Missing locally | 32,768,000 reported. Missing locally in raw evidence. | Missing locally | `risultato inconclusivo`. Prior proposal reports completion. Obtain standalone frozen validation report, `metrics.jsonl`, train log and hash. |
+
+### Planned or deferred runs
+
+For planned rows, consumed tokens, measured GPU-hours, CE, peak VRAM, throughput and checkpoint SHA256 are **Not yet run** in the local record. Planned scratch runs start at zero inherited tokens and expect no restart. Frozen reference hashes follow the common protocol. Prepared manifest file hashes are pending. The linear replay instead requires the recorded 12,817-step root and its missing SHA256.
+
+| Run | Configuration | Planned seed | Planned targets | Status and next decision |
+|---|---|---:|---|---|
+| `track_a_control_l4` | Full L4 ReLU² / NoPE control | 1337 | 2,999,910,400 | Planned / Not yet run. Run only if needed for FFN or RoPE confirmation. |
+| `track_a_reglu2_d2048` | ReGLU² mechanism ablation | 1337 | 2,999,910,400 | Planned / Not yet run. Deferred after SwiGLU screening. |

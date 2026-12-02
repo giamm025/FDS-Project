@@ -87,6 +87,30 @@ class ModalPeakLearningRateTests(unittest.TestCase):
                         expected[expected.index(flag) + 1] = value(scaled, flag)
                     self.assertEqual(scaled, expected)
 
+    def test_adamw_x4_changes_only_adamw_peak_and_run_directory(self):
+        sdk = modal_stub()
+        for flags, run in (
+            ([], "horizon_lr_adamw_x4"),
+            (["--horizon-lr-pilot"], "pilot_1500_horizon_lr_adamw_x4"),
+            (["--pilot"], "pilot_200_horizon_lr_adamw_x4"),
+        ):
+            with self.subTest(flags=flags), patch.dict(sys.modules, modal=sdk):
+                def dispatch(*args):
+                    with patch.object(sys, "argv", [str(LAUNCHER), *flags, *args]):
+                        runpy.run_path(str(LAUNCHER), run_name="__main__")
+                    return sdk.Function.from_name.return_value.spawn.call_args.kwargs
+
+                control = dispatch("--action", "train")
+                candidate = dispatch("--action", "train", "--adamw-x4")
+                self.assertEqual(candidate, {**control, "lr": 2.4e-3, "run_name": run})
+                self.assertEqual(candidate["muon_lr"], 8e-4)
+                self.assertEqual(dispatch("--action", "eval", "--adamw-x4")["run_name"], run)
+                custom = dispatch("--adamw-x4", "--run-name", "retry", "--resume", "latest")
+                self.assertEqual((custom["run_name"], custom["resume"]), ("retry", "latest"))
+                for flag, rate in (("--lr", "0.0006"), ("--muon-lr", "0.0032")):
+                    with self.assertRaisesRegex(ValueError, "--adamw-x4 requires"):
+                        dispatch("--adamw-x4", flag, rate)
+
     def test_standalone_cli_forwards_pilot_and_peaks(self):
         for action in ("prepare", "train"):
             sdk = modal_stub()

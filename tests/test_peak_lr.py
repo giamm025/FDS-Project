@@ -19,6 +19,7 @@ class PeakLearningRateTests(unittest.TestCase):
     def test_group_peaks_and_linear_pilot_schedule(self):
         cases = (
             ([], 1.0, 1.0),
+            (["--lr", "2.4e-3", "--muon-lr", "8e-4"], 4.0, 1.0),
             (["--lr", "1.5e-3", "--muon-lr", "2e-3"], 2.5, 2.5),
             (["--muon-lr", "2e-3"], 1.0, 2.5),
         )

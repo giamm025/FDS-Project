@@ -3,6 +3,8 @@
 Supported experiments:
 - Horizon-scaled peak learning rates (`--lr`, `--muon-lr`, and the 1,500-update `--horizon-lr-pilot`).
   Matched launch commands are in proposals/PROPOSAL_HORIZON_LR.md.
+- AdamW-only 4× peak (`--adamw-x4`) uses AdamW 0.0024 and Muon 0.0008.
+  Train the bounded candidate with `modal run --detach modal_run.py --action train --adamw-x4 --horizon-lr-pilot`.
 - Experiment 1: Iso-Parameter SwiGLU FFN (`--ffn-type swiglu --d-ff 2048`, plus `--ffn-type reglu2` ablation)
 - Experiment 2: Partial RoPE on Global Layers (`--global-rope-fraction 0.5`, plus `1.0` full-RoPE ablation)
 - Experiment 2 (PLE Static Scale): Fix 640:1 variance imbalance & BF16 truncation (`--ple-static-scale d_model`, plus `ple_dim` ablation)
@@ -592,7 +594,7 @@ def evaluate_on_l4(
 @app.local_entrypoint()
 def main(
     action: str = "train",
-    run_name: str = "track_a_partial_rope50",
+    run_name: str | None = None,
     ffn_type: str = "relu2",
     d_ff: int = 0,
     local_window: int = 256,
@@ -605,15 +607,29 @@ def main(
     run_benchmarks: bool = True,
     run_position_buckets: bool = True,
     spawn: bool = False,
-    lr: float = 6e-4,
+    lr: float | None = None,
     muon_lr: float = 8e-4,
     horizon_lr_pilot: bool = False,
     gpu: str = DEFAULT_GPU,
     gpus: str = DEFAULT_BENCH_GPUS,
+    adamw_x4: bool = False,
 ) -> None:
     """Run the local recipe on Modal, or use --spawn with a current deployment."""
     if horizon_lr_pilot and pilot:
         raise ValueError("Choose only one pilot budget.")
+    if adamw_x4:
+        if action not in {"train", "eval"}:
+            raise ValueError("--adamw-x4 selects a training or evaluation run.")
+        if lr not in (None, 2.4e-3) or muon_lr != 8e-4:
+            raise ValueError("--adamw-x4 requires --lr 0.0024 and --muon-lr 0.0008.")
+        lr = 2.4e-3
+        if run_name is None:
+            prefix = "pilot_1500_" if horizon_lr_pilot else "pilot_200_" if pilot else ""
+            run_name = f"{prefix}horizon_lr_adamw_x4"
+    if run_name is None:
+        run_name = "track_a_partial_rope50"
+    if lr is None:
+        lr = 6e-4
     if action == "prepare":
         fn_name = "prepare_data_cpu"
         kwargs = {"pilot": pilot, "horizon_lr_pilot": horizon_lr_pilot}
@@ -679,7 +695,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Spawn a deployed Modal job and exit immediately.")
     parser.add_argument("--action", choices=["prepare", "train", "eval", "bench-gpus"], default="train")
-    parser.add_argument("--run-name", default="track_a_partial_rope50")
+    parser.add_argument("--run-name")
     parser.add_argument("--ffn-type", default="relu2")
     parser.add_argument("--d-ff", type=int, default=0)
     parser.add_argument("--local-window", type=int, default=256)
@@ -689,7 +705,8 @@ if __name__ == "__main__":
     parser.add_argument("--resume", default="")
     parser.add_argument("--pilot", action="store_true")
     parser.add_argument("--horizon-lr-pilot", action="store_true")
-    parser.add_argument("--lr", type=float, default=6e-4)
+    parser.add_argument("--adamw-x4", action="store_true", help="Use the 4x AdamW peak with baseline Muon.")
+    parser.add_argument("--lr", type=float)
     parser.add_argument("--muon-lr", type=float, default=8e-4)
     parser.add_argument("--gpu", default=DEFAULT_GPU, help="GPU type for train/eval (default: H100; e.g. H100, A100-40GB, L40S, A10, L4)")
     parser.add_argument("--gpus", default=DEFAULT_BENCH_GPUS, help="Comma-separated GPU list for --action bench-gpus")

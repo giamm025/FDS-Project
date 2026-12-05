@@ -15,10 +15,12 @@ lr="${LR:-6e-4}"
 muon_lr="${MUON_LR:-8e-4}"
 sampled_softmax="${SAMPLED_SOFTMAX:-pr360}"
 local_window="${LOCAL_WINDOW:-256}"
+n_kv_heads="${N_KV_HEADS:-2}"
 global_rope_fraction="${GLOBAL_ROPE_FRACTION:-0.0}"
 ffn_type="${FFN_TYPE:-relu2}"
 d_ff="${D_FF:-}"
 ple_static_scale="${PLE_STATIC_SCALE:-none}"
+ple_pre_norm="${PLE_PRE_NORM:-0}"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
 export TORCHINDUCTOR_COMPILE_THREADS="${TORCHINDUCTOR_COMPILE_THREADS:-4}"
 export PYTHONUNBUFFERED=1
@@ -28,7 +30,7 @@ exec 9>"$out_dir/job.lock"
 flock -n 9 || { echo "A job already owns $out_dir" >&2; exit 1; }
 resume=0
 resume_args=()
-usage="Usage: GPU_ID=0 OUT_DIR=runs/my_run bash scripts/train.sh [--lr RATE] [--muon-lr RATE] [--sampled-softmax pr360|off] [--local-window N] [--global-rope-fraction F] [--ffn-type relu2|swiglu|reglu2] [--d-ff N] [--ple-static-scale none|d_model|ple_dim] [--resume CHECKPOINT]"
+usage="Usage: GPU_ID=0 OUT_DIR=runs/my_run bash scripts/train.sh [--lr RATE] [--muon-lr RATE] [--sampled-softmax pr360|off] [--local-window N] [--n-kv-heads 1|2|4|8] [--global-rope-fraction F] [--ffn-type relu2|swiglu|reglu2] [--d-ff N] [--ple-static-scale none|d_model|ple_dim] [--ple-pre-norm|--no-ple-pre-norm] [--resume CHECKPOINT]"
 while (( $# > 0 )); do
   case "$1" in
     --lr|--muon-lr)
@@ -76,6 +78,15 @@ while (( $# > 0 )); do
       local_window="${1#--local-window=}"
       shift
       ;;
+    --n-kv-heads)
+      (( $# >= 2 )) || { echo "$usage" >&2; exit 2; }
+      n_kv_heads="$2"
+      shift 2
+      ;;
+    --n-kv-heads=*)
+      n_kv_heads="${1#--n-kv-heads=}"
+      shift
+      ;;
     --global-rope-fraction)
       (( $# >= 2 )) || { echo "$usage" >&2; exit 2; }
       global_rope_fraction="$2"
@@ -112,6 +123,14 @@ while (( $# > 0 )); do
       ple_static_scale="${1#--ple-static-scale=}"
       shift
       ;;
+    --ple-pre-norm)
+      ple_pre_norm=1
+      shift
+      ;;
+    --no-ple-pre-norm)
+      ple_pre_norm=0
+      shift
+      ;;
     *)
       echo "$usage" >&2
       exit 2
@@ -140,6 +159,13 @@ if [[ ! "$local_window" =~ ^[1-9][0-9]*$ ]]; then
   echo "Invalid --local-window value: $local_window (expected a positive integer)" >&2
   exit 2
 fi
+case "$n_kv_heads" in
+  1|2|4|8) ;;
+  *)
+    echo "Invalid --n-kv-heads value: $n_kv_heads (expected 1, 2, 4, or 8)" >&2
+    exit 2
+    ;;
+esac
 if [[ ! "$global_rope_fraction" =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]]; then
   echo "Invalid --global-rope-fraction value: $global_rope_fraction (expected a float in [0.0, 1.0])" >&2
   exit 2
@@ -166,6 +192,14 @@ case "$ple_static_scale" in
   none|d_model|ple_dim) ;;
   *)
     echo "Invalid --ple-static-scale value: $ple_static_scale (expected 'none', 'd_model', or 'ple_dim')" >&2
+    exit 2
+    ;;
+esac
+case "$ple_pre_norm" in
+  0) ple_pre_norm_flag=--no-ple-pre-norm ;;
+  1) ple_pre_norm_flag=--ple-pre-norm ;;
+  *)
+    echo "Invalid PLE_PRE_NORM value: $ple_pre_norm (expected 0 or 1)" >&2
     exit 2
     ;;
 esac
@@ -206,9 +240,10 @@ fi
   --stage1-tokens "$stage1_tokens" --decay-tokens "$decay_tokens" \
   --mix-start-tokens "$mix_start_tokens" \
   --micro-batch 20 --grad-accum 4 --seq-len 2048 --local-window "$local_window" \
+  --n-kv-heads "$n_kv_heads" \
   --global-rope-fraction "$global_rope_fraction" \
   --ffn-type "$ffn_type" --d-ff "$d_ff" \
-  --ple-static-scale "$ple_static_scale" \
+  --ple-static-scale "$ple_static_scale" "$ple_pre_norm_flag" \
   --lr "$lr" --muon-lr "$muon_lr" --warmup-tokens "$warmup_tokens" \
   --attn flash --loss-backend liger --dtype bf16 \
   "${sampled_softmax_args[@]}" \

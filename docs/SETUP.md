@@ -119,6 +119,10 @@ Set the AdamW and Muon peak learning rates with `bash scripts/train.sh --lr 6e-4
 
 For static PLE lookup scaling in `_build_ple`, pass `--ple-static-scale <none|d_model|ple_dim>` (default `none`, or set `PLE_STATIC_SCALE` in the environment); see [the PLE static scale proposal](../proposals/PROPOSAL_PLE_STATIC_SCALE.md).
 
+Use `--ple-pre-norm` to normalize the input to each PLE gate. The default `--no-ple-pre-norm` normalizes the projected PLE update. The shell launcher also accepts `PLE_PRE_NORM=1`. Use the same setting when resuming. In a fresh Modal run with `--pilot --ple-pre-norm`, the trainer records frozen validation CE at step 0. For pre-norm training, each validation record includes per-layer gate RMS on the first validation batch and per-layer output projection weight RMS.
+
+Set the number of attention key/value heads with `--n-kv-heads 1|2|4|8` in `train.py`, `scripts/train.sh`, or `modal_run.py`. The shell launcher also accepts the `N_KV_HEADS` environment variable. The default is two KV heads for grouped-query attention, and eight selects full multi-head attention. Use the same value when resuming a checkpoint.
+
 The launcher forwards its explicitly supported options. `STAGE1_TOKENS`, `DECAY_TOKENS`, `MIX_START_TOKENS`, and `WARMUP_TOKENS` are environment overrides. The prepared metadata and complete mixture cycles must match.
 
 ## 6. Resume your own interrupted run

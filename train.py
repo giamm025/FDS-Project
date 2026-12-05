@@ -166,6 +166,12 @@ def parse_args():
         help="Sliding-window size for local attention layers (default: 256)",
     )
     p.add_argument(
+        "--n-kv-heads",
+        type=int,
+        default=2,
+        help="Number of key/value heads (default: 2 for GQA; 8 for full multi-head attention)",
+    )
+    p.add_argument(
         "--global-rope-fraction",
         type=float,
         default=0.0,
@@ -189,6 +195,12 @@ def parse_args():
         default="none",
         help="Static scaling for PLE embeddings in _build_ple: 'none' (baseline), 'd_model' (sqrt(d_model)), or 'ple_dim' (sqrt(ple_dim))",
     )
+    p.add_argument(
+        "--ple-pre-norm", action=argparse.BooleanOptionalAction, default=False,
+        help="Normalize the input to each PLE gate instead of the projected PLE update",
+    )
+    p.add_argument("--eval-at-start", action="store_true",
+                   help="Measure the frozen validation CE before the first update of a fresh run")
 
     # Muon hidden matrices and auxiliary AdamW use independent peak rates.
     p.add_argument("--lr", type=float, default=6e-4)
@@ -374,8 +386,31 @@ def compile_training_model(raw_model: MiniPLE, mode: str) -> MiniPLE:
     return torch.compile(raw_model, mode=mode, dynamic=False)
 
 
+def _evaluate_ple_batch(
+    model: MiniPLE, x: torch.Tensor, y: torch.Tensor, diagnostics: dict[str, list[float]],
+) -> torch.Tensor:
+    gate_rms = []
+
+    def record_gate(_module, _inputs, output):
+        gate = nn.functional.gelu(output, approximate="tanh")
+        gate_rms.append(gate.float().square().mean().sqrt())
+
+    # Sample the first validation batch with the eager model only.
+    with contextlib.ExitStack() as hooks:
+        for block in model.blocks:
+            hooks.enter_context(block.ple.gate.register_forward_hook(record_gate))
+        loss = model(x, y)
+    diagnostics["ple_gate_rms_by_layer"] = torch.stack(gate_rms).tolist()
+    diagnostics["ple_out_proj_rms_by_layer"] = torch.stack([
+        block.ple.out_proj.weight.detach().float().square().mean().sqrt()
+        for block in model.blocks
+    ]).tolist()
+    return loss
+
+
 @torch.no_grad()
-def evaluate(model, loader: MemmapTokenLoader, sequences: int, device, dtype):
+def evaluate(model, loader: MemmapTokenLoader, sequences: int, device, dtype, *,
+             ple_diagnostics: dict[str, list[float]] | None = None):
     """Evaluate a fixed number of T-token sequences independent of micro-batch size."""
     if sequences <= 0:
         raise ValueError("--eval-sequences must be positive")
@@ -393,7 +428,10 @@ def evaluate(model, loader: MemmapTokenLoader, sequences: int, device, dtype):
             take = min(remaining, loader.batch_size)
             x, y = loader.next_batch(batch_size=take)
             with autocast_context(device, dtype):
-                loss = model(x, y)
+                if remaining == sequences and ple_diagnostics is not None:
+                    loss = _evaluate_ple_batch(model, x, y, ple_diagnostics)
+                else:
+                    loss = model(x, y)
             weighted_loss += float(loss.detach()) * take
             seen += take
             remaining -= take
@@ -528,6 +566,8 @@ def validate_resume_model_config(
     d_ff: int,
     global_rope_fraction: float = 0.0,
     ple_static_scale: str = "none",
+    n_kv_heads: int = 2,
+    ple_pre_norm: bool = False,
 ) -> None:
     if cfg.vocab_size != vocab_size or cfg.max_seq_len != seq_len:
         raise ValueError("Resume vocabulary/context mismatch; keep data and --seq-len unchanged")
@@ -535,6 +575,11 @@ def validate_resume_model_config(
         raise ValueError(
             f"Resume local_window mismatch: checkpoint={cfg.local_window}, current={local_window}. "
             "Keep --local-window unchanged when resuming."
+        )
+    if cfg.n_kv_heads != n_kv_heads:
+        raise ValueError(
+            f"Resume n_kv_heads mismatch: checkpoint={cfg.n_kv_heads}, current={n_kv_heads}. "
+            "Keep --n-kv-heads unchanged when resuming."
         )
     if cfg.ffn_type != ffn_type:
         raise ValueError(
@@ -556,6 +601,11 @@ def validate_resume_model_config(
         raise ValueError(
             f"Resume ple_static_scale mismatch: checkpoint={ckpt_ple_static_scale}, "
             f"current={ple_static_scale}. Keep --ple-static-scale unchanged when resuming."
+        )
+    if cfg.ple_pre_norm != ple_pre_norm:
+        raise ValueError(
+            f"Resume ple_pre_norm mismatch: checkpoint={cfg.ple_pre_norm}, current={ple_pre_norm}. "
+            "Keep --ple-pre-norm unchanged when resuming."
         )
 
 
@@ -615,20 +665,24 @@ def main():
             vocab_size=vocab_size,
             seq_len=args.seq_len,
             local_window=args.local_window,
+            n_kv_heads=args.n_kv_heads,
             ffn_type=args.ffn_type,
             d_ff=args.d_ff,
             global_rope_fraction=args.global_rope_fraction,
             ple_static_scale=args.ple_static_scale,
+            ple_pre_norm=args.ple_pre_norm,
         )
     else:
         cfg = MiniPLEConfig(
             vocab_size=vocab_size,
             max_seq_len=args.seq_len,
             local_window=args.local_window,
+            n_kv_heads=args.n_kv_heads,
             ffn_type=args.ffn_type,
             d_ff=args.d_ff,
             global_rope_fraction=args.global_rope_fraction,
             ple_static_scale=args.ple_static_scale,
+            ple_pre_norm=args.ple_pre_norm,
         )
     cfg.attn_backend = args.attn
     cfg.loss_backend = args.loss_backend
@@ -650,7 +704,9 @@ def main():
         global_pos = f"PartialRoPE ({global_rotary_dim}/{cfg.head_dim}, {cfg.global_rope_fraction:.0%})"
     print(f"position encoding: local=RoPE ({cfg.head_dim}/{cfg.head_dim}); global={global_pos}")
     print(f"attention layout: {cfg.attention_pattern}")
+    print(f"attention heads: n_heads={cfg.n_heads}; n_kv_heads={cfg.n_kv_heads}; head_dim={cfg.head_dim}")
     print(f"attention windows: local={cfg.local_window}; global/context={cfg.max_seq_len}")
+    print(f"ple config: dim={cfg.ple_dim}; static_scale={cfg.ple_static_scale}; pre_norm={cfg.ple_pre_norm}")
     print(f"learned attention sinks: {cfg.n_layers * cfg.n_heads} (one logit per head)")
 
     optimizer = make_optimizer(raw_model, args, device)
@@ -901,6 +957,21 @@ def main():
                 args={k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
                 model_config=asdict(cfg), schedule=schedule)
 
+    def validate_at_step(step: int) -> None:
+        # Use the eager model to keep diagnostics and partial batches outside the training graph.
+        diagnostics: dict[str, list[float]] = {}
+        val_loss = evaluate(raw_model, val_loader, args.eval_sequences, device, dtype,
+                            ple_diagnostics=diagnostics if cfg.ple_pre_norm else None)
+        print(f"  validation L2 loss: {val_loss:.4f} | ppl {math.exp(min(val_loss, 20)):.2f}")
+        log_metrics(args.out_dir, "validation", step=step, tokens=step * tokens_per_step,
+                    loss=val_loss, perplexity=math.exp(min(val_loss, 20)),
+                    sequences=args.eval_sequences, full_vocabulary=True, **diagnostics)
+
+    if args.eval_at_start and args.resume is None:
+        print("Initial validation at step 0")
+        validate_at_step(0)
+        window_start = time.perf_counter()
+
     for step in range(start_step, total_steps):
         lr_stage = "stable" if step < stage1_steps else "decay"
         if step < mix_start_steps:
@@ -1016,13 +1087,7 @@ def main():
             window_start = time.perf_counter()
 
         if (args.eval_interval > 0 and (step + 1) % args.eval_interval == 0) or step + 1 == total_steps:
-            # Avoid compiling a second train/eval graph and a partial-batch graph.
-            val_loss = evaluate(raw_model, val_loader, args.eval_sequences, device, dtype)
-            print(f"  validation L2 loss: {val_loss:.4f} | ppl {math.exp(min(val_loss, 20)):.2f}")
-            log_metrics(args.out_dir, "validation", step=step + 1,
-                        tokens=(step + 1) * tokens_per_step, loss=val_loss,
-                        perplexity=math.exp(min(val_loss, 20)),
-                        sequences=args.eval_sequences, full_vocabulary=True)
+            validate_at_step(step + 1)
 
         if step + 1 == mix_start_steps and mix_start_steps < stage1_steps:
             branch_path = args.out_dir / "mix_start.pt"

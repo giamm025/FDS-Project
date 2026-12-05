@@ -44,6 +44,8 @@ def main():
         assert defaults.seed == 1337
         if name == "train.py":
             assert defaults.warmup_tokens == 10_000_000 and defaults.resume is None
+            assert defaults.n_kv_heads == 2
+            assert not defaults.ple_pre_norm and not defaults.eval_at_start
             assert defaults.validate_data_only is False
         else:
             assert defaults.l2_revision == "02c85641e3d19a854be2e09139c25adaa9518063"
@@ -71,7 +73,8 @@ def main():
             file.chmod(0o755)
         env = dict(os.environ)
         for key in ("PYTHON", "OUT_DIR", "DATA_DIR", "STAGE1_TOKENS", "DECAY_TOKENS",
-                    "MIX_START_TOKENS", "WARMUP_TOKENS", "GPU_ID", "LR", "MUON_LR"):
+                    "MIX_START_TOKENS", "WARMUP_TOKENS", "GPU_ID", "LR", "MUON_LR", "N_KV_HEADS",
+                    "PLE_PRE_NORM"):
             env.pop(key, None)
         log = root / "calls.jsonl"
         gpu_log = root / "gpu_calls.log"
@@ -96,11 +99,12 @@ def main():
                     "--stage1-tokens": "2100000000", "--decay-tokens": "900000000",
                     "--mix-start-tokens": "1500000000", "--warmup-tokens": "10000000",
                     "--micro-batch": "20", "--grad-accum": "4", "--seq-len": "2048",
-                    "--seed": "1337", "--lr": "6e-4", "--muon-lr": "8e-4"}
+                    "--seed": "1337", "--lr": "6e-4", "--muon-lr": "8e-4", "--n-kv-heads": "2"}
         for flag, value in expected.items():
             assert train[train.index(flag) + 1] == value, (flag, train)
         assert "--resume" not in train and "--compile" in train
         assert "--full-softmax-at-decay" in train
+        assert "--no-ple-pre-norm" in train
         run = root / "runs/baseline_3b"
         assert (run / "status").read_text().strip() == "complete"
         (run / "metrics.jsonl").touch()
@@ -116,6 +120,24 @@ def main():
         data.mkdir(parents=True)
         metadata = data / "metadata.json"
         metadata.write_text("{}")
+        for flags, env_heads, expected_heads in (
+            (["--n-kv-heads", "8"], "4", "8"),
+            (["--n-kv-heads=8"], "4", "8"),
+            ([], "4", "4"),
+        ):
+            subprocess.run([*command, *flags], env=dict(env, OUT_DIR="runs/kv_heads", N_KV_HEADS=env_heads),
+                           check=True, capture_output=True, text=True)
+            argv = json.loads(log.read_text().splitlines()[-1])
+            assert argv[argv.index("--n-kv-heads") + 1] == expected_heads
+        for flags, env_pre_norm, expected_flag in (
+            (["--ple-pre-norm"], "0", "--ple-pre-norm"),
+            (["--no-ple-pre-norm"], "1", "--no-ple-pre-norm"),
+            ([], "1", "--ple-pre-norm"),
+        ):
+            subprocess.run([*command, *flags], env=dict(env, OUT_DIR="runs/ple_norm", PLE_PRE_NORM=env_pre_norm),
+                           check=True, capture_output=True, text=True)
+            argv = json.loads(log.read_text().splitlines()[-1])
+            assert [arg for arg in argv if arg in {"--ple-pre-norm", "--no-ple-pre-norm"}] == [expected_flag]
         for flags, overrides, expected_peaks in (
             (["--muon-lr", "2e-3"], {}, (6e-4, 2e-3)),
             (["--lr=1.5e-3"], {"LR": "6e-4", "MUON_LR": "2e-3"}, (1.5e-3, 2e-3)),
@@ -130,6 +152,16 @@ def main():
             invalid = subprocess.run([*command, flag, value], env=dict(env, OUT_DIR="runs/invalid_lr"),
                                      capture_output=True, text=True)
             assert invalid.returncode == 2 and "learning rate" in invalid.stderr
+        invalid_heads = subprocess.run(
+            [*command, "--n-kv-heads", "3"], env=dict(env, OUT_DIR="runs/invalid_kv_heads"),
+            capture_output=True, text=True,
+        )
+        assert invalid_heads.returncode == 2 and "Invalid --n-kv-heads" in invalid_heads.stderr
+        invalid_pre_norm = subprocess.run(
+            command, env=dict(env, OUT_DIR="runs/invalid_ple_norm", PLE_PRE_NORM="2"),
+            capture_output=True, text=True,
+        )
+        assert invalid_pre_norm.returncode == 2 and "Invalid PLE_PRE_NORM" in invalid_pre_norm.stderr
         assert len(log.read_text().splitlines()) == before and gpu_log.read_text() == gpu_before
         # Cached data must pass CPU validation before any GPU query or training call.
         failed = subprocess.run(command, env=dict(env, OUT_DIR="runs/invalid_data", MOCK_VALIDATE_EXIT="7"),

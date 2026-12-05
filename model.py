@@ -48,6 +48,7 @@ class MiniPLEConfig:
     # Gemma-4-inspired per-layer token memory.
     ple_dim: int = 64
     ple_static_scale: str = "none"
+    ple_pre_norm: bool = False
 
     dropout: float = 0.0
     rope_base: float = 10_000.0
@@ -123,6 +124,8 @@ class MiniPLEConfig:
             raise ValueError("ffn_type must be one of: relu2, swiglu, reglu2")
         if not isinstance(self.ple_static_scale, str) or self.ple_static_scale not in {"none", "d_model", "ple_dim"}:
             raise ValueError("ple_static_scale must be one of: none, d_model, ple_dim")
+        if not isinstance(self.ple_pre_norm, bool):
+            raise ValueError("ple_pre_norm must be a boolean")
         if self.attn_backend not in {"auto", "flash", "sdpa"}:
             raise ValueError("attn_backend must be one of: auto, flash, sdpa")
         if self.loss_backend not in {"auto", "torch", "liger", "chunked"}:
@@ -300,16 +303,21 @@ class PLEInjection(nn.Module):
 
     def __init__(self, cfg: MiniPLEConfig):
         super().__init__()
+        self.pre_norm = cfg.ple_pre_norm
         self.ple_norm = nn.RMSNorm(cfg.ple_dim, eps=cfg.rms_eps)
         self.gate = nn.Linear(cfg.d_model, cfg.ple_dim, bias=False)
         self.out_proj = nn.Linear(cfg.ple_dim, cfg.d_model, bias=False)
-        self.out_norm = nn.RMSNorm(cfg.d_model, eps=cfg.rms_eps)
+        if self.pre_norm:
+            self.x_norm = nn.RMSNorm(cfg.d_model, eps=cfg.rms_eps)
+        else:
+            self.out_norm = nn.RMSNorm(cfg.d_model, eps=cfg.rms_eps)
 
     def forward(self, x: torch.Tensor, ple: torch.Tensor) -> torch.Tensor:
         ple = self.ple_norm(ple)
-        gate = F.gelu(self.gate(x), approximate="tanh")
+        gate_in = self.x_norm(x) if self.pre_norm else x
+        gate = F.gelu(self.gate(gate_in), approximate="tanh")
         update = self.out_proj(gate * ple)
-        return self.out_norm(update)
+        return update if self.pre_norm else self.out_norm(update)
 
 
 class MiniPLEBlock(nn.Module):

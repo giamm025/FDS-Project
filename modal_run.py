@@ -297,6 +297,8 @@ def train_on_l4(
     lr: float = 6e-4,
     muon_lr: float = 8e-4,
     horizon_lr_pilot: bool = False,
+    n_kv_heads: int = 2,
+    ple_pre_norm: bool = False,
 ) -> None:
     """Train MiniPLE on 1x NVIDIA H100 (default, overridable via --gpu) with persistent checkpointing."""
     cfg = _budget_for_mode(pilot, horizon_lr_pilot)
@@ -357,10 +359,12 @@ def train_on_l4(
             "--grad-accum", "4",
             "--seq-len", "2048",
             "--local-window", str(local_window),
+            "--n-kv-heads", str(n_kv_heads),
             "--global-rope-fraction", str(global_rope_fraction),
             "--ffn-type", ffn_type,
             "--d-ff", str(resolved_d_ff),
             "--ple-static-scale", ple_static_scale,
+            "--ple-pre-norm" if ple_pre_norm else "--no-ple-pre-norm",
             "--lr", str(lr),
             "--muon-lr", str(muon_lr),
             "--warmup-tokens", str(cfg["warmup_tokens"]),
@@ -379,6 +383,8 @@ def train_on_l4(
         ]
         if grad_checkpointing:
             cmd.append("--grad-checkpointing")
+        if pilot and ple_pre_norm:
+            cmd.append("--eval-at-start")
         if resume_path is not None:
             cmd.extend(["--resume", str(resume_path)])
 
@@ -613,6 +619,8 @@ def main(
     gpu: str = DEFAULT_GPU,
     gpus: str = DEFAULT_BENCH_GPUS,
     adamw_x4: bool = False,
+    n_kv_heads: int = 2,
+    ple_pre_norm: bool = False,
 ) -> None:
     """Run the local recipe on Modal, or use --spawn with a current deployment."""
     if horizon_lr_pilot and pilot:
@@ -636,6 +644,8 @@ def main(
     elif action == "train":
         if not all(math.isfinite(rate) and rate > 0 for rate in (lr, muon_lr)):
             raise ValueError("--lr and --muon-lr must be positive finite learning rates.")
+        if n_kv_heads <= 0 or 8 % n_kv_heads != 0:
+            raise ValueError(f"Invalid --n-kv-heads value: {n_kv_heads!r} (must divide n_heads=8).")
         if ple_static_scale not in {"none", "d_model", "ple_dim"}:
             raise ValueError(
                 f"Invalid --ple-static-scale value: {ple_static_scale!r} (expected 'none', 'd_model', or 'ple_dim')."
@@ -646,8 +656,10 @@ def main(
             "ffn_type": ffn_type,
             "d_ff": d_ff,
             "local_window": local_window,
+            "n_kv_heads": n_kv_heads,
             "global_rope_fraction": global_rope_fraction,
             "ple_static_scale": ple_static_scale,
+            "ple_pre_norm": ple_pre_norm,
             "seed": seed,
             "resume": resume,
             "pilot": pilot,
@@ -699,8 +711,10 @@ if __name__ == "__main__":
     parser.add_argument("--ffn-type", default="relu2")
     parser.add_argument("--d-ff", type=int, default=0)
     parser.add_argument("--local-window", type=int, default=256)
+    parser.add_argument("--n-kv-heads", type=int, default=2)
     parser.add_argument("--global-rope-fraction", type=float, default=0.0)
     parser.add_argument("--ple-static-scale", choices=("none", "d_model", "ple_dim"), default="none")
+    parser.add_argument("--ple-pre-norm", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument("--seed", type=int, default=1337)
     parser.add_argument("--resume", default="")
     parser.add_argument("--pilot", action="store_true")

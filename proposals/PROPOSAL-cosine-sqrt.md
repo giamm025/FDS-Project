@@ -28,7 +28,7 @@ OUT_DIR=runs/cooldown_sqrt DECAY_SHAPE=sqrt bash scripts/train_branch.sh --resum
 OUT_DIR=runs/cooldown_linear_replay DECAY_SHAPE=linear bash scripts/train_branch.sh --resume "$root"
 ```
 
-The square-root worker shows two launches from the same root. The first logs Triton autotuning resource errors with no update records. The cause of termination and actual GPU time are **Missing locally**. The second completes. The `pilot_5070ti` log also contains autotuning resource warnings but records full completion. The earlier cooldown CSV is available with `git show fddb9ba:evaluate/output/confronto_cooldown.csv`. The current [comparison CSV](../evaluate/output/comparison.csv) includes both branches, with the pre-branch curve unobserved in their own logs.
+The square-root worker shows two launches from the same root. The first logs Triton autotuning resource errors with no update records. The cause of termination and actual GPU time are **Missing locally**. The second completes. The `pilot_5070ti` log also contains autotuning resource warnings but records full completion. The cooldown CSV ([confronto_cooldown.csv](../runs/confronto_cooldown.csv)) and plot ([confronto_cooldown.png](../runs/confronto_cooldown.png)), along with all three extracted directories and archives (`pilot_5070ti.zip`, `cooldown_cosine.7z`, `cooldown_sqrt.7z`), are present in `runs/`. Note that `runs/pilot_5070ti/stage1_end.pt` has verified SHA256 `5961ca46cd02d737828325726d71c95c80438cb75211e3f06c140b9b063511a0`, while `runs/cooldown_roots/stage1_end.pt` itself remains **Missing locally**. The current [comparison CSV](../evaluate/output/comparison.csv) includes both branches, with the pre-branch curve unobserved in their own logs.
 
 ## Experiment ledger
 

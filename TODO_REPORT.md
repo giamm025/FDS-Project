@@ -1,118 +1,146 @@
-# Track A report TODO
+# Track A TODO report
 
-The [master proposal](proposals/PROPOSAL.md) and each family ledger contain the recoverable evidence. **Provisional main modification** is joint 4× peak LR (`horizon_lr_x4`). The archived matched H100 pair records frozen CE **2.9946908336132765 vs 3.0081390477716923** at the exact checkpoint budget, one seed and no logged replays. Confirm the team's final choice and the instructor's hardware rule before presenting it as the course result.
+Audited at repository HEAD `8d656ee229aae53c47d4ac9f38c2513b16fbf9fe` (2026-12-06). The [master proposal](proposals/PROPOSAL.md) and the nine family proposals under `proposals/` contain all recoverable evidence across **22 measured runs** (17 full 3B runs + 5 bounded pilots) and 5 GPU cost-benchmark runs.
 
-## Missing proposal and run fields
+**Provisional leading candidates for `modifica principale`** (exploratory single-seed H100 screening on the public `128 × 2,048` frozen validation split):
+1. **`ablation_a3_mha_kv8`** (**#1 overall CE**, Full MHA `--n-kv-heads 8`, `155,343,376` params = `+6.04%` inside ±10% band): frozen CE **2.9841707572340965** (PPL `19.770101223678694`), **−0.023968** nats vs `horizon_lr_control` (`3.0081390477716923`), `Avg4 = 44.687%`. [MHA proposal](proposals/PROPOSAL_MHA_KV8.md)
+2. **`horizon_lr_adamw_x4`** (**#1 exact iso-parameter CE**, 4× AdamW `2.4e-3` / 1× Muon `8e-4`, `146,496,016` params): frozen CE **2.9891551434993744** (PPL `19.868889038470265`), **−0.018984** nats vs `horizon_lr_control`, `Avg4 = 44.043%`, backed by the full 2×2+A1 LR factorial. [AdamW proposal](proposals/PROPOSAL_ADAM.md)
 
-Across the 15 measured runs, local `start.args` identifies seed 1337 and the effective trainer configuration. Every local final has a computed SHA256. The 12 full-budget standalone CE records match their final hashes. Three bounded pilots have trainer frozen CE only. Missing fields for all recorded runs include the literal outer launch or resume command and activated interpreter, exact launch Git revision and dirty patch or image, prepared `metadata.json` file hash and packed shard hashes, GPU UUID and allocation approval, peak reserved VRAM, process/allocated GPU-hours outside the trainer's recorded intervals, and offline preprocessing cost. Some `env.txt` files capture GPU model, driver and software strings. Extend these with CPU/RAM/storage, cache policy, package versions and eval job cost. The observed hardware is H100/L4 for Modal runs. The previous cooldown proposal describes an RTX 5070 Ti setup. Archive its hardware record and the hardware record for the local softmax pair.
+The team must formally lock in **one** `modifica principale`, pull the raw Modal run logs/checkpoints for the 7 post-`8a079d4` runs, reconcile `--batch-size 20` evaluation parity on `horizon_lr_control`, and obtain instructor hardware approval (or confirm on the allocated RTX 3090).
 
-| Proposal | Runs | Remaining fields and evidence |
+---
+
+## 1. Missing or incomplete `PROPOSAL*.md` fields (per file and per run)
+
+Across **all recorded runs**, the following cross-cutting provenance fields remain missing locally: literal outer shell/Modal invocation string, exact deployed Git commit + dirty patch / Modal image ID, prepared `metadata.json` file SHA256 and packed shard SHA256s, document/near-duplicate leakage check between train/val/benchmarks, GPU UUID and course allocation approval, peak **reserved** VRAM, process-level / billed GPU-hours (including setup, eval, and offline prep), and CPU/RAM/storage/compiler-cache policy.
+
+| Proposal | Runs covered | Missing fields and open evidence |
 |---|---|---|
-| [Master](proposals/PROPOSAL.md) | All families | Final team selection and decision chronology, instructor approval for recorded hardware or matched course-GPU confirmation, prepared manifests and verified packed bytes, source patches, full cost, held-out split and final artifact packaging. Window 512 has implementation evidence only. Recover its launch, seed and all metrics if it was attempted. |
-| [Full softmax](proposals/PROPOSAL_FULL_SOFTMAX.md) | `track_a_control`, `track_a_full_softmax` | Historical wrapper/flags and exact GPU model/UUID. Extract a tiny training-specific full-CE and gradient check against dense logits. The finished logs, final SHA256s, standalone CE and full benchmarks exist for both. |
-| [Cooldown](proposals/PROPOSAL-cosine-sqrt.md) | `pilot_5070ti`, `cooldown_cosine`, `cooldown_sqrt`, `cooldown_linear_replay` | Recover `runs/cooldown_roots/stage1_end.pt` SHA256 and root run, its preparation and cost. Verify whether `pilot_5070ti` produced that root. Recover first square-root attempt exit, exact tokens and time. Same-root linear replay remains planned. Final CE and complete benchmarks exist for all three finished runs. |
-| [SwiGLU](proposals/PROPOSAL_SWIGLU.md) | `pilot_swiglu`, `track_a_swiglu_d2048`, `track_a_control_l4`, `track_a_reglu2_d2048` | Recover all raw pilot evidence, including actual argv/revision, seed confirmation, data, final hash, precise timing, VRAM, throughput, resume history and frozen CE. The proposal's pilot claims are secondary. Matched L4 control is pending and ReGLU² was deferred. Full candidate CE and benchmarks are present. |
-| [PLE](proposals/PROPOSAL_PLE_STATIC_SCALE.md) | `pilot_ple_scale_none`, `pilot_ple_scale_d_model`, `track_a_ple_scale_none`, `track_a_ple_scale_d_model` and planned `ple_dim` / 1,500-step variants | Pilot standalone CE JSONs, trained static/context RMS, old candidate resume inputs and their hashes, interruption causes, per-segment environments and exact replay tails. Candidate consumed at least 3,268,608,000 targets across attempts. Full control and candidate exist. Earlier short arms are superseded or deferred. A clean equal-exposure repeat and intermediate dose remain open if extending PLE. |
-| [Partial RoPE](proposals/PROPOSAL_PARTIAL_ROPE.md) | `pilot_partial_rope50`, `track_a_partial_rope50`, `pilot_rope_nope_l4`, `track_a_control_l4`, `track_a_rope100` | Pilot standalone CE JSON and matched L4 NoPE pilot and full outputs, including buckets and benchmarks. Full candidate CE, benchmarks and bucket file exist. Full global RoPE is deferred. |
-| [Horizon LR](proposals/PROPOSAL_HORIZON_LR.md) | `horizon_lr_control`, `horizon_lr_x4`, `horizon_lr_muon_x4` and four `horizon_lr_pilot_*` arms | Recover pilot evidence or record the retrospective selection and full-budget promotion rationale. Muon-only old `latest.pt` SHA256, interruption cause, duration tail, per-attempt environment and exact exposure remain missing. Its minimum total is 3,119,513,600 targets. Full control and joint 4× have complete logged trajectories with fixed CE and suite. |
-| [AdamW](proposals/PROPOSAL_ADAM.md) | `horizon_lr_pilot_control`, `pilot_1500_horizon_lr_adamw_x4`, `horizon_lr_adamw_x4` | Planned. Capture deployed commit/image, prepared pilot metadata and full-corpus hashes, hardware allocation, exact launch, exposure, timing, memory, throughput, score and final hash when run. Use the same frozen eval batch size for all factorial arms. |
+| [Master](proposals/PROPOSAL.md) | All 10 families, 22 runs + 5 `gpu_bench_*` | Final team lock-in of one `modifica principale`; RTX 3090 course approval or confirmation; prepared `metadata.json`/shard SHA256s; leakage check; full billed compute; instructor held-out split; raw logs for `gpu_bench_{l4,a10,l40s,a100_40gb,h100}` (`runs/gpu_bench_cost_summary.json` is present locally, but per-pilot logs/tokens/CEs are missing). Local window 512 (`29504a1`) has config/tests only and no run evidence. |
+| [Full MHA (`n_kv_heads=8`)](proposals/PROPOSAL_MHA_KV8.md) | `pilot_200_a3_mha_kv8`, `ablation_a3_mha_kv8` | Both `evaluate/output/` validation/position JSONs (and full benchmarks for A3) are present, but **raw `runs/pilot_200_a3_mha_kv8/` and `runs/ablation_a3_mha_kv8/` directories are Missing locally**: missing `metrics.jsonl`, `train.log`, `env.txt`, `.pt` files, confirmed `seed`, `data_fingerprint`, zero-replay confirmation, GPU model/UUID, GPU-hours, peak allocated/reserved VRAM, and throughput. Optional iso-parameter `d_ff=3456` / `n_kv_heads=4` ablations remain unrun. |
+| [AdamW 4× peak](proposals/PROPOSAL_ADAM.md) | `horizon_lr_adamw_x4` (+ `horizon_lr_*` comparators) | Full `evaluate/output/` validation/position/benchmark JSONs and all 74 points in `comparison.csv` exist, but **raw `runs/horizon_lr_adamw_x4/` is Missing locally**: missing `metrics.jsonl`, `train.log`, `env.txt`, `.pt`, confirmed `seed`, `data_fingerprint`, zero-replay confirmation, GPU model/UUID, GPU-hours, peak allocated/reserved VRAM, and throughput. `horizon_lr_control` validation used `bs=1` vs `bs=20` here. |
+| [Horizon LR & Muon](proposals/PROPOSAL_HORIZON_LR.md) | `horizon_lr_{control,x4,muon_x4,adamw_x4}`, `ablation_a1_muon_2x` | First three runs have `8a079d4`-audited log stats, but **raw `runs/` dirs for all 5 runs are Missing locally**. `ablation_a1_muon_2x` has full `evaluate/output/` JSONs (`bs=20`), missing `metrics.jsonl`/`env.txt`/GPU-hours/VRAM/throughput/seed/replay check. `horizon_lr_muon_x4` lacks old resume `latest.pt` SHA256, interruption cause, and exact unlogged tail (`≥ 119,603,200` replayed). |
+| [PLE Pre-Norm](proposals/PROPOSAL_PLE_PRE_NORM.md) | `pilot_200_a4_ple_pre_norm`, `ablation_a4_ple_pre_norm` | Both `evaluate/output/` validation/position JSONs (and full benchmarks for A4) exist, but **raw `runs/pilot_200_a4_ple_pre_norm/` and `runs/ablation_a4_ple_pre_norm/` are Missing locally**: missing `metrics.jsonl` (including step-0 CE and per-layer `ple_gate_rms_by_layer` / `ple_out_proj_rms_by_layer` diagnostics), `train.log`, `env.txt`, `.pt`, confirmed `seed`, `data_fingerprint`, zero-replay confirmation, GPU-hours, peak VRAM, and throughput. |
+| [PLE static scale](proposals/PROPOSAL_PLE_STATIC_SCALE.md) | `pilot_ple_scale_{none,d_model}`, `track_a_ple_scale_{none,d_model}`, `ablation_a2_ple_scale_ple_dim` | **All 5 raw `runs/` dirs are Missing locally**. `ablation_a2_ple_scale_ple_dim` has `evaluate/output/` JSONs (`bs=20`), missing `metrics.jsonl` (`s12750` trajectory, 0-replay check), `env.txt`, GPU-hours, VRAM, throughput, and seed confirmation. Pilots lack standalone CE JSONs; `track_a_ple_scale_d_model` lacks old resume `latest.pt` SHAs and exact replay tails (`≥ 268,697,600` replayed); trained static/context RMS on `.pt` weights unmeasured. |
+| [Partial RoPE](proposals/PROPOSAL_PARTIAL_ROPE.md) | `pilot_partial_rope50`, `track_a_partial_rope50` | **Raw `runs/` dirs are Missing locally** (8a079d4-audited stats retained). Pilot lacks standalone CE JSON; matched L4 NoPE control (`pilot_rope_nope_l4`, `track_a_control_l4`) and `track_a_rope100` remain unrun. |
+| [Full softmax](proposals/PROPOSAL_FULL_SOFTMAX.md) | `track_a_control`, `track_a_full_softmax` | Local `.7z` archives (`runs/track_a_control.7z`, `runs/track_a_full_softmax.7z`) contain `metrics.jsonl`, `train.log`, and `.pt`, **but `env.txt` / GPU model / UUID are absent** and extracted dirs are not present. Tiny fused-Liger gradient-equivalence check remains pending. |
+| [Cooldown shape](proposals/PROPOSAL-cosine-sqrt.md) | `pilot_5070ti`, `cooldown_cosine`, `cooldown_sqrt` | Extracted dirs, archives, `runs/confronto_cooldown.csv`, and `runs/confronto_cooldown.png` are present locally; **`runs/cooldown_roots/stage1_end.pt` (and its SHA256 / root run identity) is Missing locally** (`pilot_5070ti/stage1_end.pt` SHA256 `5961ca46...` is verified, identity vs root unconfirmed); `cooldown_sqrt` first-launch exit reason/cost missing; `cooldown_linear_replay` unrun. |
+| [SwiGLU FFN](proposals/PROPOSAL_SWIGLU.md) | `pilot_swiglu`, `track_a_swiglu_d2048` | `runs/track_a_swiglu_d2048/` (`env.txt` confirms `NVIDIA L4`, `torch 2.8.0+cu128`, `flash_attn 2.8.3.post1`) and `runs/pilot_5070ti/` are present locally. **`pilot_swiglu` raw artifacts (`metrics.jsonl`, `train.log`, `.pt`, hash, GPU-hours, standalone CE) are Missing locally**. Matched `track_a_control_l4` is unrun; `track_a_reglu2_d2048` is deferred. |
 
-## Unfinished runs and missing artifacts
+---
 
-- The evidence supports completion for all 15 local run directories, including both PLE full runs. It also shows an incomplete first square-root attempt, three interrupted PLE segments and one interrupted Muon-only segment. Preserve these attempts in the report. Record any other failures from the original job histories.
-- `pilot_swiglu` and `runs/cooldown_roots/stage1_end.pt` are **Missing locally**. The project keeps extracted run directories for `track_a_control` and `track_a_full_softmax`. The named `.7z`/`.zip` packages are **Missing locally**. Recover archives only if they add evidence beyond the extracted logs and matching final checkpoints.
-- `confronto_cooldown.csv` is absent from the current tree. Git revision `fddb9ba2585024ff4590cad7d706994b9b1a6c67` retains it. The current [comparison CSV](evaluate/output/comparison.csv) also includes both branches. Reconcile duplicate validations from resumed runs with their segment histories before submissions.
-- `gpu_bench_cost_summary.json` is **Missing locally**. If the team executed the GPU-configuration pilot, retrieve its original outcomes, including failures, and distinguish its projected 3B cost from measured training intervals and billed hours.
-- Needed for the proposed main result are course hardware disposition and a clean ablation if the mechanism is to be claimed. Other open family arms are conditional on reopening that hypothesis and the approved budget. The [master ledger](proposals/PROPOSAL.md#experiment-ledger) lists the planned run names and decisions.
+## 2. Unfinished or missing runs and artifacts
 
-## Mandatory main modification deliverables
+- **Missing local raw Modal run directories (16 Modal runs total)**:
+  - **7 post-`8a079d4` runs** (`horizon_lr_adamw_x4`, `ablation_a1_muon_2x`, `ablation_a2_ple_scale_ple_dim`, `pilot_200_a3_mha_kv8`, `ablation_a3_mha_kv8`, `pilot_200_a4_ple_pre_norm`, `ablation_a4_ple_pre_norm`): evaluation JSONs are in `evaluate/output/`, while `runs/<name>/{metrics.jsonl,train.log,env.txt,final_l3_mix.pt}` remain on Modal `/vol/runs/`.
+  - **9 pre-`8a079d4` Modal runs** (`pilot_partial_rope50`, `track_a_partial_rope50`, `pilot_ple_scale_none`, `pilot_ple_scale_d_model`, `track_a_ple_scale_none`, `track_a_ple_scale_d_model`, `horizon_lr_control`, `horizon_lr_x4`, `horizon_lr_muon_x4`): `8a079d4`-audited stats are preserved, but raw files are absent in this checkout.
+  - **2 locally archived runs** (`track_a_control.7z`, `track_a_full_softmax.7z`): stored as `.7z` in `runs/`, not extracted.
+  - **5 GPU benchmark pilots** (`gpu_bench_{l4,a10,l40s,a100_40gb,h100}`): summary in `runs/gpu_bench_cost_summary.json`, per-run logs missing locally.
+- **Missing standalone/historical artifacts**: `pilot_swiglu` (all raw files), `runs/cooldown_roots/stage1_end.pt`, standalone pilot CE JSONs for `pilot_partial_rope50` and `pilot_ple_scale_{none,d_model}`.
+- **Unupdated derived curve artifacts**: `evaluate/output/comparison.csv` and `evaluate/output/comparison.png` do **not** yet include `ablation_a1_muon_2x`, `ablation_a2_ple_scale_ple_dim`, `ablation_a3_mha_kv8`, or `ablation_a4_ple_pre_norm` (requires pulling their `metrics.jsonl` and regenerating plots).
+- **Evaluator batch-size mismatch**: `horizon_lr_control_validation.json` and `horizon_lr_control_position.json` were scored at `--batch-size 1`, whereas `horizon_lr_adamw_x4` and `ablation_a1..a4` were scored at `--batch-size 20`.
+- **Unrun / deferred follow-up runs**:
+  - Optional A3 mechanism controls: `ablation_a3_iso_dff3456` (`d_ff=3456, n_kv_heads=2`, exact `155,343,376` iso-params) and `ablation_a3_gqa_kv4` (`n_kv_heads=4`).
+  - Clean zero-replay repeats if citing `track_a_ple_scale_d_model` or `horizon_lr_muon_x4` as exact-exposure claims.
+  - Matched L4 control `track_a_control_l4` (if reopening SwiGLU or Partial RoPE), `cooldown_linear_replay` (blocked on missing root checkpoint).
+  - Course RTX 3090 matched confirmation pair (if instructor does not accept Modal H100 evidence).
+- **Pending Linux/CUDA unit-test verification at HEAD `8d656ee`**: On this Windows host, `verify_artifacts.py --checkpoints none` PASSED, while `check_starter.py` and full `unittest` (`tests/test_n_kv_heads.py`, `tests/test_ple_pre_norm.py`, etc.) failed on Windows/WSL environment gaps (missing `torch`/`numpy` in system/WSL venvs and Windows symlink privileges). Run full preflight in the Linux/CUDA `.venv`.
 
-| Item | Evidence available | To close |
+---
+
+## 3. Missing mandatory deliverables for the Main Modification (`modifica principale`)
+
+Because two candidates lead on different criteria (`ablation_a3_mha_kv8` overall vs `horizon_lr_adamw_x4` iso-parameter), the status of both is tracked below until the team selects one:
+
+| Mandatory item | `ablation_a3_mha_kv8` (#1 overall, `155.3M`) | `horizon_lr_adamw_x4` (#1 iso-param, `146.5M`) |
 |---|---|---|
-| 2,999,910,400-token final checkpoint + SHA256 | `runs/horizon_lr_x4/final_l3_mix.pt`, local SHA256 `5e2323910cbc83694f291af96f5ab4cefe6995f0ff7d6ba7be67860167ab42e4`. Checkpoint metadata and completed log agree. | Copy to approved submission storage and verify SHA256 after upload. |
-| Load, evaluation and demonstration | Verified CLI commands in the [master](proposals/PROPOSAL.md#final-artifacts-and-reproduction). | Capture final submission paths, exact eval command/environment and a fixed-prompt demonstration. |
-| Verified frozen full-vocabulary CE | [Candidate](evaluate/output/horizon_lr_x4_validation.json) and [control](evaluate/output/horizon_lr_control_validation.json), batch size 1, CUDA BF16, Flash/Liger. | Archive these with evaluator code/image and matching artifacts. Rerun both together if changing precision, batch or GPU backend. |
-| Complete zero-shot suite | Full [candidate](evaluate/output/horizon_lr_x4_benchmarks.json) and [control](evaluate/output/horizon_lr_control_benchmarks.json) with HellaSwag, PIQA, ARC-Easy and ARC-Challenge, no limit. | Import raw and normalized results, sample counts, stderr and dataset revisions into the report. |
-| Training curves | [Comparison CSV](evaluate/output/comparison.csv), [figure](evaluate/output/comparison.png) and raw JSONLs. | Produce a matched-pair figure with data and cooldown boundaries, full-vocabulary validation CE versus tokens and training objectives split by candidate count/type. Explain how replay affects exposure and time. |
-| Full parameter and cost report | 146,496,016 logged trainable parameters, optimizer group sizes, allocated peaks, final-window throughput and trainer timings. | Document total/trainable/deployed/active/auxiliary convention and buffers, compute ledger across all attempts, prep/eval cost, allocation environment/cache and reserved memory. |
-| Specific correctness check | Audit starter/69 unit tests/frozen asset verifier passed. Focused optimizer group, linear WSD, launcher forwarding and resume guards exist. | Include the exact command, code revision and outputs from the submission checkout. Preserve the observed stability diagnostics. |
-| Matched control | `horizon_lr_control` shares the recorded corpus fingerprint, seed, H100 model class and frozen evaluator settings. | Recover independently hashable corpus, same-source revision/patch and per-arm environment. Confirm course hardware acceptance or run matched RTX 3090 confirmation. |
-| Meaningful ablation | Muon-only 4× exists, scored **3.0191875733435154**, replayed at least 119,603,200 targets. | Explain replay caveat. Complete AdamW-only pilot/full ablation if justified. Use an exact-exposure Muon-only repeat if claiming a clean group interaction. |
-| Untouched test / limitations | Public frozen split was used for screening. | Obtain instructor-held-out split if supplied. Until then label claims as single-seed public development evidence. |
+| Exact `2,999,910,400`-token checkpoint + SHA256 | Eval JSON verifies `step=18310`, `2,999,910,400`, SHA256 `fba59f92...`. **Checkpoint `.pt` Missing locally** (pull from Modal & re-verify SHA256). | Eval JSON verifies `step=18310`, `2,999,910,400`, SHA256 `c223849c...`. **Checkpoint `.pt` Missing locally** (pull from Modal & re-verify SHA256). |
+| Load, evaluation & demo command | Eval commands documented; **fixed-prompt `scripts/generate.py` demonstration & failure case not yet run/recorded**. | Eval commands documented; **fixed-prompt `scripts/generate.py` demonstration & failure case not yet run/recorded**. |
+| Verified full-vocab frozen CE | [Validation JSON](evaluate/output/ablation_a3_mha_kv8_validation.json) (**2.9841707572340965**, `bs=20`, BF16/Flash/Liger). **Re-run `horizon_lr_control` at `bs=20` for parity**. | [Validation JSON](evaluate/output/horizon_lr_adamw_x4_validation.json) (**2.9891551434993744**, `bs=20`, BF16/Flash/Liger). **Re-run `horizon_lr_control` at `bs=20` for parity**. |
+| Complete zero-shot 4-task suite | [Benchmarks JSON](evaluate/output/ablation_a3_mha_kv8_benchmarks.json) (`limit=null`, `trunc=0`, `Avg4=44.687%`). Ready to tabulate with raw/norm + stderr. | [Benchmarks JSON](evaluate/output/horizon_lr_adamw_x4_benchmarks.json) (`limit=null`, `trunc=0`, `Avg4=44.043%`). Ready to tabulate with raw/norm + stderr. |
+| Training curves (frozen CE + split train objectives) | **`metrics.jsonl` Missing locally**; not yet in `comparison.csv`/`comparison.png`. | All 74 val points in `comparison.csv`, but **`metrics.jsonl` Missing locally** (needed for split training-loss curves by softmax candidate count `P=10,240`/`14,336`/`32,768`). |
+| Full parameter & cost report | Params `155,343,376` (`96,583,680` Muon / `58,759,696` AdamW, `0` aux, `117,595,792` active). **Measured GPU-h, peak allocated/reserved VRAM, throughput, 0-replay confirmation, and billed cost Missing locally**. | Params `146,496,016` (`87,736,320` Muon / `58,759,696` AdamW, `0` aux, `108,748,432` active). **Measured GPU-h, peak allocated/reserved VRAM, throughput, 0-replay confirmation, and billed cost Missing locally**. |
+| Specific correctness check | [tests/test_n_kv_heads.py](tests/test_n_kv_heads.py) exists in repo; **needs clean Linux/CUDA run output at `8d656ee`** + `pilot_200_a3_mha_kv8` `metrics.jsonl`. | [tests/test_peak_lr.py](tests/test_peak_lr.py) & [tests/test_modal_peak_lr.py](tests/test_modal_peak_lr.py) exist; **needs clean Linux/CUDA run output at `8d656ee`**. |
+| Matched control comparison | `horizon_lr_control` shares H100/corpus fingerprint; **missing raw logs/env/manifest hashes & `bs=20` eval parity**. RTX 3090 disposition pending. | `horizon_lr_control` shares H100/corpus fingerprint; **missing raw logs/env/manifest hashes & `bs=20` eval parity**. RTX 3090 disposition pending. |
+| Meaningful ablation | Has `n_kv_heads=2` vs `8` + position-bucket analysis; **optional iso-parameter `d_ff=3456` (or `n_kv_heads=4`) ablation not yet run** if reviewers question `+6.04%` params. | Complete 2×2+A1 LR ablation (`control`, `adamw_x4`, `x4`, `muon_x4` [replayed], `a1_muon_2x`). |
+| Untouched held-out test / limitations | Public split only (`128×2048`), single seed `1337`; instructor held-out set pending. | Public split only (`128×2048`), single seed `1337`; instructor held-out set pending. |
 
-## Final Track A report checklist
+---
 
-The supplied [report template](templates/REPORT.md) has seven headings. The [course handout](assignment/project_assigment.pdf) and [deliverables](docs/DELIVERABLES.md) describe the required evidence without a named 12-section list. This twelve-item mapping covers those sources and the requested comparative summary. Check the instructor's separate brief for any prescribed section names, format or additional items.
+## 4. Missing items for the Final Track A Report
 
-| # | Section to complete | Evidence and remaining work |
-|---:|---|---|
-| 1 | Title, team and Track A question | Transfer team and project question from the master. Final title and submission details pending. |
-| 2 | Claim, hypothesis and selection | Explain practical CE criterion, falsification, screening and provisional selection. Approve final main modification. |
-| 3 | Baseline and matched controls | Document historical reference separately, reconstructed full controls, matched configuration and course hardware disposition. |
-| 4 | Method and one principal change | Describe peak LR settings, LR-dependent Muon decay and controlled factors. Attach launch code/patch and clearly label candidate families. |
-| 5 | Data provenance and exposure | Include manifests, hashes, tokenizer, source revisions, split/duplicate checks, mixture, precise schedules and exposure including replay. |
-| 6 | Parameters and correctness | Report total/trainable/deployed/active/auxiliary, parameter-free buffers and focused test outputs. |
-| 7 | Reproduction and environment | Pin runtime and launch revision, command and resume inputs, GPU UUID, software stack and cache policy. Include load and inference. |
-| 8 | Pilot, ablation and negative results | Include all attempts, promotion rationale, the Muon-only replay caveat and planned AdamW arm or its outcomes if run. |
-| 9 | Quantitative results and comparative table | Merge the experiment ledger and four-task table with run settings, hashes and memory/cost. Mark missing values explicitly. Use actual exposures when comparing equal tokens. |
-| 10 | Curves and diagnostics | Plot matched frozen CE versus tokens, split training objectives, summarize gradient/weight diagnostics and reconcile replayed cost. |
-| 11 | Interpretation, limits and total cost | Report effect size, single-seed and public development limitations, hardware departures, uncertainty, interrupted work and total billable/preprocess/eval cost if recovered. |
-| 12 | Artifact index, references and demo | Package trusted checkpoint, verified hashes, immutable scoring files, code/patch, raw evaluations/logs and filled `result.json`. Record a reproducible demo and one failure example. |
+Mapping against [templates/REPORT.md](templates/REPORT.md), [docs/DELIVERABLES.md](docs/DELIVERABLES.md), and the 12-section comparative-summary structure:
 
-In the final comparative summary, include row role and configuration, seed and hardware, total/trainable parameters, completed checkpoint targets, actual exposure, frozen CE and Δ versus the declared matched control, target met, GPU-hours and boundaries, peak allocated/reserved VRAM, throughput definition, and four primary benchmark metrics. Preserve raw and normalized accuracy in the linked outputs. Report any requested time-to-target only from scheduled observations. Add a row for the historical 3B reference and distinguish it from the fresh control. The master has [training outcomes](proposals/PROPOSAL.md#experiment-ledger) and [benchmark columns](proposals/PROPOSAL.md#zero-shot-comparison). Billed costs, packed corpus confirmation, exact provenance and any new measurements still need to be joined.
+| # | Report section | Available evidence | Remaining work to close |
+|---:|---|---|---|
+| 1 | Title, team & Track A question | Authors, IDs, and Track A formulation in [PROPOSAL.md](proposals/PROPOSAL.md). | Finalize project title and submission metadata. |
+| 2 | Claim, hypothesis & selection | Hypotheses and exploratory screening criteria documented across all 10 proposals. | Lock in **one** `modifica principale` (`ablation_a3_mha_kv8` vs `horizon_lr_adamw_x4`) and state formal selection rationale. |
+| 3 | Baseline & matched controls | Historical 3B (`3.008161`) and matched controls (`horizon_lr_control`, `track_a_control`, `track_a_ple_scale_none`) documented. | Pull raw `horizon_lr_control` artifacts if missing, re-eval at `bs=20`, and record course RTX 3090 disposition. |
+| 4 | Method & one principal change | Full technical explanations in `Experiments.md`, `PROPOSAL_MHA_KV8.md`, `PROPOSAL_ADAM.md`. | Export clean `git diff` / patch for the selected method and document exact hyperparameters. |
+| 5 | Data provenance & exposure | Frozen hashes verified; source pins documented. | Export prepared `metadata.json` SHA256, packed `.bin` hashes, exact/near-duplicate leakage check, and confirm 0 replays from `metrics.jsonl` for post-`8a079d4` runs. |
+| 6 | Parameters & correctness | Exact total/trainable/deployed/active/Muon/AdamW counts verified in code/tests. | Run `check_starter.py` and full `unittest` in Linux/CUDA env at `8d656ee` and attach passing test output. |
+| 7 | Reproduction & environment | Modal & `train.sh` commands documented. | Pull `env.txt` & outer launch records; add exact load/inference commands and `templates/result.json`. |
+| 8 | Pilot, ablation & negative results | All negative/inconclusive families (`full_softmax`, `swiglu_d2048`, `cooldown_cosine`, `muon_x4`, `a1_muon_2x`) & A1–A4 pilots documented. | Pull raw logs for `pilot_200_a3_mha_kv8`, `pilot_200_a4_ple_pre_norm`, `ablation_a1..a4`, and `pilot_swiglu` (if recoverable). |
+| 9 | Quantitative results & comparative table | All 17 full-budget CE + position buckets + unlimited 4-task JSONs present. | Fill comparative summary table joining row role, seed, hardware, params, checkpoint targets, actual exposures, frozen CE (`bs=20`), ΔCE, GPU-h, peak alloc/res VRAM, throughput, and 4 benchmarks (+ historical 3B row). |
+| 10 | Curves & diagnostics | `comparison.csv` covers 12 runs; `confronto_cooldown.csv` & `confronto_swiglu.csv` present. | Pull `metrics.jsonl` for `ablation_a1..a4` & `horizon_lr_adamw_x4`, plot matched CE vs tokens + split training objectives (`P=10,240/14,336/32,768`), and summarize `ablation_a4` gate/out_proj RMS. |
+| 11 | Interpretation, limits & total cost | Single-seed (`1337`), public split, replay caveats, and hardware differences noted. | Sum all attempted GPU-hours (including `gpu_bench_*`, pilots, retries, eval, prep) and billed USD; discuss effect size vs `0.00176`-nat control spread and benchmark stderr. |
+| 12 | Artifact index, references & demo | Checkpoints/JSONs indexed; `templates/REPORT.md` & `templates/result.json` exist. | Upload final checkpoint to course storage with verified SHA256; run & record reproducible fixed-prompt `generate.py` output + failure case; complete `templates/REPORT.md` & `templates/result.json`. |
 
-## Actions to close the gaps
+---
 
-1. **Recover original job records.** For the Modal arms, list the existing volume and retrieve any missing logs with the signed-in project account. Search by original run and function call for the literal argv, image and git IDs, billing timestamps, GPU IDs, interrupted-attempt logs and any archived checkpoints. Reconcile the earliest unsaved tails from job logs. For local jobs, check the original machine's command/job history and artifact storage. Do not substitute current `latest.pt` for an earlier resume input. Check any recovered root and candidate checkpoint hashes against original manifest records.
+## 5. Actionable next steps
 
+1. **Pull missing raw Modal run artifacts (`metrics.jsonl`, `train.log`, `env.txt`, `final_l3_mix.pt`) and check `pilot_swiglu` / `gpu_bench_*`:**
    ```bash
    modal volume ls miniple-storage runs
-   modal volume ls miniple-storage runs/pilot_swiglu
-   modal volume ls miniple-storage runs/horizon_lr_adamw_x4
-   git show fddb9ba:evaluate/output/confronto_cooldown.csv
-   sha256sum runs/cooldown_roots/stage1_end.pt
+   for run in horizon_lr_adamw_x4 ablation_a1_muon_2x ablation_a2_ple_scale_ple_dim \
+              pilot_200_a3_mha_kv8 ablation_a3_mha_kv8 pilot_200_a4_ple_pre_norm ablation_a4_ple_pre_norm \
+              horizon_lr_control horizon_lr_x4 horizon_lr_muon_x4; do
+     mkdir -p "runs/$run"
+     modal volume get miniple-storage "runs/$run/metrics.jsonl" "runs/$run/"
+     modal volume get miniple-storage "runs/$run/train.log" "runs/$run/"
+     modal volume get miniple-storage "runs/$run/env.txt" "runs/$run/"
+   done
+   # Pull final checkpoint(s) for the chosen main modification + matched control:
+   modal volume get miniple-storage runs/ablation_a3_mha_kv8/final_l3_mix.pt runs/ablation_a3_mha_kv8/
+   modal volume get miniple-storage runs/horizon_lr_adamw_x4/final_l3_mix.pt runs/horizon_lr_adamw_x4/
+   modal volume get miniple-storage runs/horizon_lr_control/final_l3_mix.pt runs/horizon_lr_control/
    ```
 
-   If the root is recovered, compare it with `runs/pilot_5070ti/stage1_end.pt` and `runs/track_a_control/stage1_end.pt` by SHA256 and recorded lineage. Use `modal volume get miniple-storage runs/gpu_bench_cost_summary.json <fresh-local-destination>` only if it exists. Archive the associated short run logs.
-
-2. **Verify the original prepared bytes.** Export `metadata.json` and `sha256sum` from both producing environments. Run these where the original prepared files live. Compare matching arms, source pins, preparation logs and data order. Keep the approved packed corpus fixed and include a documented exact/near-duplicate check across train, validation and benchmark examples.
-
+2. **Verify zero-replay exposure, GPU-hours, VRAM, throughput, and `metadata.json` hashes from retrieved logs & Modal corpus:**
    ```bash
-   corpus=data/ultrafineweb_3b
-   # Inside the Modal training environment use corpus=/vol/data/ultrafineweb_3b.
-   python train.py --data-dir "$corpus" --validate-data-only
-   sha256sum "$corpus"/metadata.json "$corpus"/tokenizer.json "$corpus"/val_l2.bin \
-     "$corpus"/stage1_l2.bin "$corpus"/decay_l2.bin "$corpus"/decay_l3_qa.bin "$corpus"/decay_l3_style.bin
-   python -c 'import hashlib,json,sys; print(hashlib.sha256(json.dumps(json.load(open(sys.argv[1])),sort_keys=True,separators=(",",":")).encode()).hexdigest())' "$corpus/metadata.json"
+   # On Modal or wherever /vol/data/ultrafineweb_3b lives:
+   python train.py --data-dir /vol/data/ultrafineweb_3b --validate-data-only
+   sha256sum /vol/data/ultrafineweb_3b/metadata.json /vol/data/ultrafineweb_3b/tokenizer.json \
+     /vol/data/ultrafineweb_3b/val_l2.bin /vol/data/ultrafineweb_3b/stage1_l2.bin \
+     /vol/data/ultrafineweb_3b/decay_l2.bin /vol/data/ultrafineweb_3b/decay_l3_qa.bin \
+     /vol/data/ultrafineweb_3b/decay_l3_style.bin
    ```
 
-   A newly prepared corpus can support a new matched experiment with its own manifests and hashes. The historical file hash must come from the original bytes.
+3. **Re-score `horizon_lr_control` at `--batch-size 20` (for strict eval parity) and run fixed-prompt generation demo:**
+   ```bash
+   mkdir -p evaluate/recheck
+   python scripts/evaluate_loss.py --checkpoint runs/horizon_lr_control/final_l3_mix.pt \
+     --data-dir baselines/validation --device cuda --dtype bf16 --batch-size 20 \
+     --out evaluate/recheck/horizon_lr_control_bs20_validation.json
+   python evaluate/position_bucket_ce.py --checkpoint runs/horizon_lr_control/final_l3_mix.pt \
+     --data-dir baselines/validation --device cuda --dtype bf16 --batch-size 20 \
+     --out evaluate/recheck/horizon_lr_control_bs20_position.json
+   python scripts/generate.py --checkpoint runs/<CHOSEN_MAIN_RUN>/final_l3_mix.pt \
+     --data-dir baselines/validation --prompt "The reason for the experiment was" \
+     --temperature 0 --max-new-tokens 64 --seed 1337
+   ```
 
-3. **Choose the final recipe and close the hardware/cost gaps.** Confirm the joint 4× choice and obtain the course hardware decision. If a new run is required and funded, verify CPU/data preflight and the assigned GPU before a matched confirmation on that GPU. Preserve a new exact-exposure control and candidate under the same corpus and environment. Use the same workflow for any approved AdamW-only follow-up.
-
+4. **Run full Linux/CUDA CPU preflight & unit tests at `8d656ee` and regenerate `comparison.csv` / `comparison.png`:**
    ```bash
    git rev-parse HEAD
-   git status --short
-   git diff -- train.py model.py muon.py scripts/train.sh modal_run.py
    python3 scripts/check_starter.py
    python3 scripts/verify_artifacts.py --checkpoints none
    python -m unittest discover -s tests -v
-   nvidia-smi --query-gpu=index,name,uuid,driver_version --format=csv
-   nvidia-smi --query-compute-apps=gpu_uuid,pid,used_memory --format=csv
-   # Set GPU_ID to the assigned free RTX 3090 index before the full commands.
-   GPU_ID="${GPU_ID:?Set the assigned GPU index}" OUT_DIR=runs/confirm_horizon_control_3090 \
-     bash scripts/train.sh --lr 6e-4 --muon-lr 8e-4
-   GPU_ID="${GPU_ID:?Set the assigned GPU index}" OUT_DIR=runs/confirm_horizon_x4_3090 \
-     bash scripts/train.sh --lr 2.4e-3 --muon-lr 3.2e-3
-   ```
-
-   Reconcile provider/session wall time with trainer timestamp intervals, restarts, spent replay compute and evaluation/prep jobs. Collect reserved memory and full allocation metadata on future runs. The CPU checks in this audit did not launch training.
-
-4. **Finish the evaluation and figures from recovered evidence.** Reuse the [matched evaluator commands](proposals/PROPOSAL.md#final-artifacts-and-reproduction). The following plot commands show how to render the existing main arms with training objectives split by candidate count. Produce a final matched overlay and a resume-aware exposure plot for the ablation.
-
-   ```bash
-   python loss_plots.py runs/horizon_lr_control runs/horizon_lr_x4
    python evaluate/comparison.py
+   python loss_plots.py runs/horizon_lr_control runs/horizon_lr_adamw_x4 runs/ablation_a3_mha_kv8
    ```
 
-   The comparison script regenerates the existing derived outputs. Copy those outputs before regenerating if preserving the current versions for the report. Use `templates/REPORT.md` and `templates/result.json` for final submission copies and keep unknown fields marked. Package logs, SHA256s, benchmark JSON, exact load/evaluation commands, fixed-prompt example and the instructor-held-out result if provided.
+5. **Confirm hardware disposition & finalize submission deliverables:**
+   - Decide between `ablation_a3_mha_kv8` (`2.984171`, `+6.04%` params) and `horizon_lr_adamw_x4` (`2.989155`, exact `146.5M` iso-params) as the single `modifica principale` (and run `ablation_a3_iso_dff3456` or RTX 3090 confirmation only if required by instructor/budget).
+   - Complete `templates/REPORT.md` and `templates/result.json`, attach verified checkpoint SHA256s, and package raw logs/evaluations.

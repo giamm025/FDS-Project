@@ -1,69 +1,60 @@
 # Track A experiment proposal — Scale MiniPLE's static PLE branch
 
 - **Team / authors** — [Track A team](PROPOSAL.md#team-and-common-protocol).
-- **Primary track** — A, scratch pretraining.
-- **Research question** — Can scaling the FP32 static PLE lookup by √d_model before casting reduce final frozen CE relative to the same PLE model with scaling disabled?
-- **Hypothesis and mechanism** — At initialization, the static lookup uses weight standard deviation 0.02 and the context projection sums normalized hidden features. Their expected amplitude imbalance can suppress static distinctions when adding the branches in BF16. `d_model` applies √640 before the cast. `ple_dim` applies √64 as an intermediate scaling dose. This is a hypothesis about branch balance and BF16 input sensitivity. Effective AdamW step ratios and trained branch RMS are unmeasured.
-- **Metric and falsification** — Compare `d_model` versus `none` at 2,999,910,400 actual exposures with the same frozen evaluator. Δ ≤ −0.010 nats with stable gradients and an improved static/context RMS balance supports the hypothesis. Δ ≥ +0.010 or persistent instability counts against it. Smaller differences are inconclusive. Use objectives with the same softmax regime when diagnosing the train–validation gap.
-- **Control and treatment** — `track_a_ple_scale_none` (`ple_scale_none`) is the family control. `track_a_ple_scale_d_model` (`ple_scale_d_model`) changes only the scaling option among the logged configuration fields. At full budget they share the H100 class, seed, data fingerprint, mixture, FFN, optimizer and linear WSD. The candidate replayed training after three interruptions.
-- **Parameters / expected VRAM** — 146,496,016 total, trainable and deployed, zero auxiliary and unchanged active parameter use. Scaling incurs an extra pre-cast multiply. No measured memory prediction is available. Both full logs show 19.29 GiB peak allocated.
-- **Starts and data** — Seed 1337 from random weights in all four recorded runs. The full candidate subsequently resumes its own checkpoints. See its ledger for inherited positions and replay. [Data provenance](PROPOSAL.md#data-provenance) gives the full and 200-update corpus fingerprints, hashes and source pins. No planned repeated exposure.
-- **Budget and schedule** — Full arms use the common 18,310-update plan. Recorded pilots completed 200 updates, 32,768,000 targets, with a 150/50 stable/cooldown split, mix beginning at 100 completed updates, 20 warmup updates and eval every 50. The older 1,500-update pilot plan remains unexecuted locally.
-- **GPU allocation and cost** — Both pilot and full pairs report H100 80GB HBM3. Course hardware authorization and all-attempt allocation hours are missing locally. For the candidate, the measured segment interval is a lower bound. Report restarts and replay separately.
-- **Pilot, correctness and ablation** — The 200-update candidate's trainer CE is 5.5953168869018555 versus 5.652327239513397 for its control. [PLE tests](../tests/test_ple_static_scale.py) passed for legacy parity, parameter count, initialization variance balance, BF16 sensitivity, checkpoint guards and launcher wiring. Compare static/context RMS at initialization and on the two final checkpoints and test `ple_dim` to assess the scale mechanism.
-- **Stopping and saving** — Save the exact-budget final at update 18,310 for a clean run. Preserve interrupted segments and count replay in any Track A attempt. Avoid resuming across different scale settings.
-- **Final evaluation and held-out plan** — Full control and candidate have reloaded frozen CE, zero-shot and [control](../evaluate/output/track_a_ple_scale_none_position_bucket_ce.json) / [candidate](../evaluate/output/track_a_ple_scale_d_model_position_bucket_ce.json) position diagnostics. A clean equal-exposure run and instructor-held-out evaluation remain pending for a causal claim.
-- **Primary code revisions** — Implementation `39c762ec14ddf901676d3d6f595de5e396eea41d` on base `b91efce5c10ee4cc61797ab78c853934f743faf0`, retained evidence `26c66952bf37dcd1df038e6ed1a22574419df606`. See `_build_ple` in [model.py](../model.py). Exact run and resume revisions are missing locally.
-- **Risks and decision** — Final CE improved from **3.009510323405266** to **2.9959704875946045** (Δ **−0.013540**, rounded). At least **268,697,600** targets were replayed. The candidate processed at least **3,268,608,000** targets across attempts, so the full result is promising but inconclusive under strict equal exposure.
+- **Primary track** — A, scratch pretraining. Complete 3-point PLE static-scale dose-response (`none`, `ple_dim`, `d_model`).
+- **Research question** — Can scaling the FP32 static PLE lookup by √`d_model` (`α=√640≈25.30`) or √`ple_dim` (`α=√64=8.0`) before casting reduce final frozen CE relative to the unscaled PLE model (`none`, `α=1.0`)?
+- **Hypothesis and mechanism** — At initialization, the static lookup (`std=0.02`, `RMS=0.020`) and `contextual` projection (`RMS=0.506`) differ by `25.3:1` (~4.7 bits), causing BF16 right-shift truncation when added in `_build_ple`. `d_model` (`α=√640`) eliminates step-0 amplitude mismatch, while `ple_dim` (`α=√64=8.0`, `RMS(s_0)=0.160`) tests an intermediate scaling dose designed to fix BF16 truncation while reducing cooldown overfitting between undecayed `ple_embedding` (`wd=0.0`) and Muon-decayed `ple_context_proj` (`wd=0.1`). Effective AdamW step ratios and trained branch RMS on final checkpoints remain unmeasured.
+- **Metric and falsification** — Compare `d_model` and `ple_dim` versus `none` (`track_a_ple_scale_none`: `3.009510323405266`) and `horizon_lr_control` (`3.0081390477716923`) at 2,999,910,400 actual exposures with the same frozen evaluator. Δ ≤ −0.010 nats with stable gradients and improved static/context RMS balance supports the hypothesis. Δ ≥ +0.010 or persistent instability counts against it.
+- **Control and treatment** — `track_a_ple_scale_none` (`ple_scale_none`) is the family control (`α=1.0`). `ablation_a2_ple_scale_ple_dim` tests `--ple-static-scale ple_dim` (`α=8.0`). `track_a_ple_scale_d_model` (`ple_scale_d_model`) tests `--ple-static-scale d_model` (`α=√640`). At full budget all arms share the H100 class, planned seed `1337`, `/vol/data/ultrafineweb_3b`, mixture, FFN, optimizer, and linear WSD. `track_a_ple_scale_d_model` replayed training after three interruptions.
+- **Parameters / expected VRAM** — **146,496,016** total, trainable, and deployed (**87,736,320** Muon, **58,759,696** AdamW), zero auxiliary heads, **108,748,432** active-per-token scalars. Both pre-`8a079d4` full logs show **19.29 GiB** peak allocated. Measured VRAM and throughput for `ablation_a2_ple_scale_ple_dim` are **Missing locally** (raw `metrics.jsonl` / `env.txt` remain on Modal).
+- **Starts and data** — Seed `1337` from random weights in the four `8a079d4`-audited runs; `track_a_ple_scale_d_model` resumed `latest.pt` three times (steps `9,000`, `10,000`, `10,000`, ≥ `268,697,600` replayed). For `ablation_a2_ple_scale_ple_dim`, actual `seed`, `data_fingerprint`, `metadata.json` SHA256, and zero-replay confirmation from `metrics.jsonl` are **Missing locally (eval JSONs only)**.
+- **Budget and schedule** — Full arms use the common 18,310-update plan (`2,999,910,400` targets). Recorded 200-update pilots (`pilot_ple_scale_none`, `pilot_ple_scale_d_model`) completed `32,768,000` targets. The older 1,500-update pilot plans remain **Deferred / Superseded**.
+- **GPU allocation and cost** — H100 80GB HBM3 (`2.41558` h control, `≥ 2.27124` h `d_model`). Approved course allocation, billed hours, and measured GPU-hours for `ablation_a2_ple_scale_ple_dim` are **Missing locally**.
+- **Pilot, correctness and ablation** — The 200-update candidate's trainer CE was `5.5953168869018555` vs `5.652327239513397` for control. [PLE tests](../tests/test_ple_static_scale.py) passed for legacy parity, parameter count, initialization variance balance, BF16 sensitivity, checkpoint guards, and launcher wiring. Full `ablation_a2_ple_scale_ple_dim` (`α=8.0`) completed the 3-point scaling dose ablation without running a separate pilot.
+- **Stopping and saving** — Save exact-budget final `final_l3_mix.pt` at update 18,310. Preserve interrupted segments and count replay.
+- **Final evaluation and held-out plan** — `track_a_ple_scale_none`, `ablation_a2_ple_scale_ple_dim`, and `track_a_ple_scale_d_model` all have reloaded frozen CE (`--batch-size 20`), position-bucket CE, and unlimited zero-shot four-task suites in `evaluate/output/`. Instructor-held-out evaluation and trained static/context RMS inspection on the `.pt` checkpoints remain pending.
+- **Primary code revisions** — Implementation `39c762ec14ddf901676d3d6f595de5e396eea41d` on base `b91efce5c10ee4cc61797ab78c853934f743faf0`; earlier evals `26c66952bf37dcd1df038e6ed1a22574419df606`; `ablation_a2_ple_scale_ple_dim` evals landed in `8d656ee229aae53c47d4ac9f38c2513b16fbf9fe`. Exact run/resume commits are **Missing locally**.
+- **Risks and decision** — Complete 3-point dose-response (`--batch-size 20` frozen CE):
+  - `none` (`α=1.0`, `track_a_ple_scale_none`): **3.009510323405266**
+  - `ple_dim` (`α=8.0`, `ablation_a2_ple_scale_ple_dim`): **2.9993264749646187** (Δ **−0.010184** vs `ple_scale_none`; Δ **−0.008813** vs `horizon_lr_control`, `Avg4=44.229%`) → `risultato inconclusivo` vs `horizon_lr_control` (passes `≤ −0.010` vs `ple_scale_none`, pending zero-replay check in `metrics.jsonl` and Stage-1 `s12750` trajectory check).
+  - `d_model` (`α=25.30`, `track_a_ple_scale_d_model`): **2.9959704875946045** (Δ **−0.013540** vs `ple_scale_none`, with ≥ `268,697,600` replayed targets → `≥ 3,268,608,000` exposures, `Avg4=44.226%`) → `risultato inconclusivo · replayed candidate`.
+  A clean zero-replay repeat of `d_model` would be needed if pursuing `α=25.30` for causal claims.
 
 ## Training commands
 
-The literal historic argv and per-attempt patches are **Missing locally**. These reproduce the recorded configurations via the current launcher. Retain the report for the matching short and full corpora.
+Exact historic argv and per-attempt patches are **Missing locally**. The Modal commands below match [modal_run.py](../modal_run.py) at HEAD `8d656ee`:
 
 ```bash
 modal run modal_run.py --action prepare --pilot
 modal run --detach modal_run.py --action train --pilot --gpu H100 --run-name pilot_ple_scale_none --ple-static-scale none
 modal run --detach modal_run.py --action train --pilot --gpu H100 --run-name pilot_ple_scale_d_model --ple-static-scale d_model
-modal run --detach modal_run.py --action train --pilot --gpu H100 --run-name pilot_ple_scale_ple_dim --ple-static-scale ple_dim
 
 modal run modal_run.py --action prepare
-modal run --detach modal_run.py --action train --gpu H100 --run-name track_a_ple_scale_none --ple-static-scale none
-modal run --detach modal_run.py --action train --gpu H100 --run-name track_a_ple_scale_d_model --ple-static-scale d_model
-```
-
-The recorded three resumes used the same candidate configuration with `--resume latest`. The saved files called `latest.pt` were overwritten as training advanced. Each old resume input's SHA256 is **Missing locally**. The logged positions at restart are 9,000, 10,000 and 10,000 updates. The previous 1,500-update plan can be reproduced with the [matched short schedule](PROPOSAL_HORIZON_LR.md#training-commands) using `--ple-static-scale` and a fresh output directory for each arm.
-
-The earlier 1,500-step plan was superseded by the documented 200-step pilots for `none` and `d_model`. Its planned Linux template is retained here for any resumption of that screen.
-
-```bash
-pilot=data/ple_static_scale_1500
-python prepare_data.py --out-dir "$pilot" --stage1-tokens 163840000 \
-  --decay-tokens 81920000 --mix-start-tokens 116981760
-python train.py --data-dir "$pilot" --validate-data-only
-for scale in none d_model ple_dim; do
-  DATA_DIR="$pilot" OUT_DIR="runs/ple_static_pilot_$scale" \
-    STAGE1_TOKENS=163840000 DECAY_TOKENS=81920000 MIX_START_TOKENS=116981760 \
-    WARMUP_TOKENS=10000000 bash scripts/train.sh --ple-static-scale "$scale"
-done
+modal run --detach modal_run.py --action train --gpu H100 --run-name track_a_ple_scale_none --ple-static-scale none --seed 1337
+modal run --detach modal_run.py --action train --gpu H100 --run-name ablation_a2_ple_scale_ple_dim --ple-static-scale ple_dim --seed 1337
+modal run --detach modal_run.py --action train --gpu H100 --run-name track_a_ple_scale_d_model --ple-static-scale d_model --seed 1337
+modal run --detach modal_run.py --action eval --gpu H100 --run-name ablation_a2_ple_scale_ple_dim
 ```
 
 ## Experiment ledger
 
-Exact historical launch strings, run revision/diffs and prepared corpus metadata file hashes are **Missing locally** for recorded runs unless stated. Logs preserve the effective arguments and corpus fingerprint. [Data hashes and schedule](PROPOSAL.md#data-provenance) · [Timing boundaries](PROPOSAL.md#team-and-common-protocol). Peak is the largest logged allocated value in GiB. Throughput is measured in targets/s over the final logged training window. End-to-end throughput remains unreported. GPU-hours are derived from trainer timestamps. The 200-update pilot scores come from the trainer's frozen validation routine. Standalone pilot scorer JSONs and pilot benchmarks are **Missing locally**.
+Raw `runs/pilot_ple_scale_*/`, `runs/track_a_ple_scale_*/`, and `runs/ablation_a2_ple_scale_ple_dim/` directories are **Missing locally** (retained on Modal `/vol/runs/`). Fields for the first four runs come from the `8a079d4` audit; CE, position buckets, benchmarks, and SHA256s come directly from `../evaluate/output/*.json`.
 
 | Run | Change | Seed | Checkpoint targets | Actual exposures | GPU / logged GPU-hours | Peak GiB / final targets/s | Frozen CE | Status and next decision |
 |---|---|---:|---:|---|---|---|---:|---|
-| [pilot_ple_scale_none](../runs/pilot_ple_scale_none/metrics.jsonl) | No PLE scale, 200-update control | 1337 | 32,768,000 | 32,768,000 | H100 80GB HBM3 / 0.46723 | 19.29 / 424844.46 | 5.652327239513397 (trainer only) | risultato inconclusivo · control. Match short-schedule diagnostics. |
-| [pilot_ple_scale_d_model](../runs/pilot_ple_scale_d_model/metrics.jsonl) | √640 PLE scale, 200-update pilot | 1337 | 32,768,000 | 32,768,000 | H100 80GB HBM3 / 0.18057 | 19.30 / 424330.35 | 5.5953168869018555 (trainer only) | miglioramento · exploratory pilot. Use the full pair with its replay caveat. |
-| [track_a_ple_scale_none](../runs/track_a_ple_scale_none/metrics.jsonl) | No PLE scale, full budget | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 2.41558 | 19.29 / 418650.60 | [3.009510323405266](../evaluate/output/track_a_ple_scale_none_validation_check.json) | risultato inconclusivo · control. Retain as PLE comparator. |
-| [track_a_ple_scale_d_model](../runs/track_a_ple_scale_d_model/metrics.jsonl) | √640 PLE scale, full budget | 1337 | 2,999,910,400 | ≥ 3,268,608,000 | H100 80GB HBM3 / ≥ 2.27124 | 19.29 / 429858.86 | [2.9959704875946045](../evaluate/output/track_a_ple_scale_d_model_validation_check.json) | risultato inconclusivo · replayed candidate. Repeat without replay if pursuing PLE. |
+| `pilot_ple_scale_none` | No PLE scale (`α=1.0`), 200-update control | 1337 | 32,768,000 | 32,768,000 | H100 80GB HBM3 / 0.46723 | 19.29 / 424844.46 | 5.652327239513397 (trainer only) | `risultato inconclusivo · control`. |
+| `pilot_ple_scale_d_model` | √640 PLE scale, 200-update pilot | 1337 | 32,768,000 | 32,768,000 | H100 80GB HBM3 / 0.18057 | 19.30 / 424330.35 | 5.5953168869018555 (trainer only) | `miglioramento · exploratory pilot`. |
+| `track_a_ple_scale_none` | No PLE scale (`α=1.0`), full 3B control | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 2.41558 | 19.29 / 418650.60 | [3.009510323405266](../evaluate/output/track_a_ple_scale_none_validation_check.json) (`bs=20`) | `risultato inconclusivo · control`. |
+| `ablation_a2_ple_scale_ple_dim` | √64 PLE scale (`α=8.0`), full 3B ablation | Missing locally (planned 1337) | 2,999,910,400 | Missing locally (eval step=18310) | Missing locally (H100 intended) | Missing locally | [2.9993264749646187](../evaluate/output/ablation_a2_ple_scale_ple_dim_validation.json) (`bs=20`) | `risultato inconclusivo` vs `horizon_lr_control` (−0.010184 vs `ple_scale_none`). Pull Modal logs. |
+| `track_a_ple_scale_d_model` | √640 PLE scale (`α=25.30`), full 3B | 1337 | 2,999,910,400 | ≥ 3,268,608,000 | H100 80GB HBM3 / ≥ 2.27124 | 19.29 / 429858.86 | [2.9959704875946045](../evaluate/output/track_a_ple_scale_d_model_validation_check.json) (`bs=20`) | `risultato inconclusivo · replayed candidate`. Repeat without replay if pursuing. |
 
-| Run | Recorded corpus path | Initialization / interruption / resume | Final checkpoint SHA256 | Zero-shot evidence |
+| Run | Recorded corpus path | Initialization / interruption / resume | Final checkpoint SHA256 | Position buckets & Zero-shot evidence |
 |---|---|---|---|---|
 | `pilot_ple_scale_none` | `/vol/data/pilot_32m` | Scratch, zero inherited, no logged resume. | `8c66d8e995c41e05133a5c6f1b11cd7b19e23bac4d7e71c8e07e659810c5b817` | Missing locally |
 | `pilot_ple_scale_d_model` | `/vol/data/pilot_32m` | Scratch, zero inherited, no logged resume. | `da4c84be458908666b9a3c2f9610c7cd55467a617fb43cffdeeedc0e25bc7f75` | Missing locally |
-| `track_a_ple_scale_none` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `f5c36abad36cb0d80077621b4fa1f757c19b524b2ed8833aafcdbffb07ed18e2` | [Four tasks](../evaluate/output/track_a_ple_scale_none_evaluation.json) |
-| `track_a_ple_scale_d_model` | `/vol/data/ultrafineweb_3b` | Scratch then same-run `latest.pt` at 9,000, 10,000 and 10,000. At least 268,697,600 replayed tokens. Historical resume SHAs Missing locally. | `e35290cb00ab0bc3bf92813091ebd143d74a0f7ad424a880777c92c82c9369a5` | [Four tasks](../evaluate/output/track_a_ple_scale_d_model_evaluation.json) |
+| `track_a_ple_scale_none` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `f5c36abad36cb0d80077621b4fa1f757c19b524b2ed8833aafcdbffb07ed18e2` | [Position](../evaluate/output/track_a_ple_scale_none_position_bucket_ce.json) · [Four tasks](../evaluate/output/track_a_ple_scale_none_evaluation.json) |
+| `ablation_a2_ple_scale_ple_dim` | Missing locally (`/vol/data/ultrafineweb_3b` planned) | Missing locally (eval `step=18310`, `2,999,910,400` tokens) | `cd78cd950536356e6bd4b0a770f175416d4b7be9fca7a36ea968ea0db8200db9` | [Position](../evaluate/output/ablation_a2_ple_scale_ple_dim_position.json) · [Four tasks](../evaluate/output/ablation_a2_ple_scale_ple_dim_benchmarks.json) |
+| `track_a_ple_scale_d_model` | `/vol/data/ultrafineweb_3b` | Scratch then `latest.pt` at 9,000, 10,000, 10,000 (≥ 268,697,600 replayed). Resume SHAs Missing locally. | `e35290cb00ab0bc3bf92813091ebd143d74a0f7ad424a880777c92c82c9369a5` | [Position](../evaluate/output/track_a_ple_scale_d_model_position_bucket_ce.json) · [Four tasks](../evaluate/output/track_a_ple_scale_d_model_evaluation.json) |
 
 ### Interrupted segments for `track_a_ple_scale_d_model`
 
@@ -74,15 +65,11 @@ Exact historical launch strings, run revision/diffs and prepared corpus metadata
 | 10,000 | 1,638,400,000 | 10,430 | 397.754 | ≥ 70,451,200 |
 | 10,000 | 1,638,400,000 | 18,310 | 3456.369 | None after completion |
 
-Abrupt-stop tails, interruption cause, previous checkpoint SHA256s and total billed GPU time are **Missing locally**. A logged last update gives a lower bound. Keep interrupted rows and final trajectory rows in the raw evidence.
-
 ### Planned or deferred runs
-
-For planned rows, consumed tokens, measured GPU-hours, CE, peak VRAM, throughput and checkpoint SHA256 are **Not yet run** in the local record. Planned scratch runs start at zero inherited tokens and expect no restart. Frozen reference hashes follow the common protocol. Prepared manifest file hashes are pending. The linear replay instead requires the recorded 12,817-step root and its missing SHA256.
 
 | Run | Configuration | Planned seed | Planned targets | Status and next decision |
 |---|---|---:|---|---|
-| `pilot_ple_scale_ple_dim` | Partial √64 PLE dose | 1337 | 32,768,000 | Planned / Not yet run. Run with same short corpus for a dose test if pursuing PLE. |
-| `ple_static_pilot_none` | Earlier 1,500-step PLE control | 1337 | 245,760,000 | Planned / Not yet run. Superseded by recorded 200-step pilot. |
-| `ple_static_pilot_d_model` | Earlier 1,500-step full-scale PLE pilot | 1337 | 245,760,000 | Planned / Not yet run. Superseded by recorded 200-step pilot. |
-| `ple_static_pilot_ple_dim` | Earlier 1,500-step partial-scale PLE pilot | 1337 | 245,760,000 | Planned / Not yet run. Deferred. No 1,500-step PLE results on file. |
+| `pilot_ple_scale_ple_dim` | Partial √64 PLE dose (200-step pilot) | 1337 | 32,768,000 | Skipped (went directly to full 3B `ablation_a2_ple_scale_ple_dim`). |
+| `ple_static_pilot_none` | Earlier 1,500-step PLE control | 1337 | 245,760,000 | Superseded by 200-step pilot & full runs. |
+| `ple_static_pilot_d_model` | Earlier 1,500-step full-scale PLE pilot | 1337 | 245,760,000 | Superseded by 200-step pilot & full runs. |
+| `ple_static_pilot_ple_dim` | Earlier 1,500-step partial-scale PLE pilot | 1337 | 245,760,000 | Deferred / Superseded by full `ablation_a2_ple_scale_ple_dim`. |

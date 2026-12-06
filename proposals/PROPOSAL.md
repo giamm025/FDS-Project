@@ -31,8 +31,8 @@ The supplied preparation defaults pin English Ultra-FineWeb L2 to `openbmb/Ultra
 | Corpus and use | Recorded `data_fingerprint` | Prepared `metadata.json` file SHA256 |
 |---|---|---|
 | `data/ultrafineweb_3b`, local runs and cooldown | `4fe744660bcb81e8f1f73cfd9bb08df1dd7bcd91b21e72e599bd6847177ffc30` | Missing locally |
-| `/vol/data/ultrafineweb_3b`, Modal full runs | `2d5d8bebb022b2b7b1d29259c5c4b852140409f234f2c67b5bb5ac70982d57b3` | Missing locally (verify post-`8a079d4` runs match upon Modal log retrieval) |
-| `/vol/data/pilot_32m`, observed 200-step pilots | `ab06ee4589f5f8bd15f5ecf83150a901eb2e764cce49d22c48c90927321ff8a` | Missing locally (verify A3/A4 pilots match upon Modal log retrieval) |
+| `/vol/data/ultrafineweb_3b`, Modal full runs | `2d5d8bebb022b2b7b1d29259c5c4b852140409f234f2c67b5bb5ac70982d57b3` | `72b2c7cd7bffdf2010194fbcd37c95e100f7d08161a4437647b57fbf3d88c12a` (recovered from Modal `miniple-storage`) |
+| `/vol/data/pilot_32m`, observed 200-step pilots | `ab06ee4589f5f8bd15f5ecf83150a901eb2e764cce49d22c48c90927321ff8a` | `c8f581d997e837f51cfe88c8f1efb79cdd8c0e630d7614b68669652b1f9cd197` (recovered from Modal `miniple-storage`) |
 | `/vol/data/horizon_lr_1500` or separate local pilot corpus | Deferred / Not yet run | Missing locally |
 
 The [frozen reference](../baselines/validation/manifest.json) was verified directly (`PASS` via `scripts/verify_artifacts.py --checkpoints none`):
@@ -93,7 +93,7 @@ python scripts/generate.py --checkpoint runs/<CHOSEN_MAIN_RUN>/final_l3_mix.pt \
 
 ## Experiment ledger
 
-Local `runs/` contains extracted directories for `pilot_5070ti`, `cooldown_cosine`, `cooldown_sqrt`, and `track_a_swiglu_d2048`, plus `.7z`/`.zip` archives for `track_a_control`, `track_a_full_softmax`, `pilot_5070ti`, `cooldown_cosine`, `cooldown_sqrt`, and `track_a_swiglu_d2048`. Raw directories for all Modal runs (the 9 runs from the `8a079d4` audit and the 7 new runs from `9b85a28` / `8d656ee`) are **Missing locally** on Modal `/vol/runs/`. Recorded GPU-hours for the 15 `8a079d4`-audited runs sum to **96.49350 GPU-hours** (lower bound excluding unretrieved tails and the 7 post-`8a079d4` Modal runs).
+Local `runs/` contains extracted directories for `pilot_5070ti`, `cooldown_cosine`, `cooldown_sqrt`, `track_a_swiglu_d2048`, `pilot_swiglu` (logs/env recovered from Modal), and `gpu_bench_{l4,a10,l40s,a100_40gb,h100}` (logs/env recovered from Modal), plus `.7z`/`.zip` archives for `track_a_control`, `track_a_full_softmax`, `pilot_5070ti`, `cooldown_cosine`, `cooldown_sqrt`, and `track_a_swiglu_d2048`. Raw directories for all other Modal runs (9 runs from the `8a079d4` audit and 7 new runs from `9b85a28` / `8d656ee`) remain on teammates' Modal `/vol/runs/`. Recorded GPU-hours across the 15 `8a079d4`-audited runs (`96.49350` h) plus `pilot_swiglu` (`0.44089` h) and the 5 `gpu_bench_*` pilots (`1.40420` h) sum to **98.33859 GPU-hours** (lower bound excluding unretrieved tails and the 7 post-`8a079d4` Modal runs).
 
 | Run | Change | Seed | Checkpoint targets | Actual exposures | GPU-hours from logs | Frozen CE | Status | Next decision |
 |---|---|---:|---:|---|---:|---:|---|---|
@@ -103,6 +103,7 @@ Local `runs/` contains extracted directories for `pilot_5070ti`, `cooldown_cosin
 | [cooldown_cosine](../runs/cooldown_cosine/metrics.jsonl) | Cosine cooldown schedule | 1337 | 2,999,910,400 | 899,973,120 new + 2,099,937,280 inh. | 3.33377 | [3.013065218925476](../evaluate/output/cooldown_cosine_validation_check.json) | `risultato inconclusivo · deterioration` | Falsified; retain linear cooldown. |
 | [cooldown_sqrt](../runs/cooldown_sqrt/metrics.jsonl) | Square-root cooldown schedule | 1337 | 2,999,910,400 | ≥ 899,973,120 new + 2,099,937,280 inh. | ≥ 3.40790 | [3.0076755806803703](../evaluate/output/cooldown_sqrt_validation_check.json) | `risultato inconclusivo` | Recover root & first-attempt cost. |
 | [track_a_swiglu_d2048](../runs/track_a_swiglu_d2048/metrics.jsonl) | SwiGLU FFN, width 2048 | 1337 | 2,999,910,400 | 2,999,910,400 | 21.66157 | [3.0135404616594315](../evaluate/output/track_a_swiglu_d2048_validation_check.json) | `risultato inconclusivo · deterioration` | Falsified; defer ReGLU². |
+| `pilot_swiglu` | SwiGLU FFN, width 2048, 200-step pilot (L4) | 1337 | 32,768,000 | 32,768,000 | 0.44089 | 5.715727001428604 (trainer only) | `risultato inconclusivo · pilot` | Promoted to full `track_a_swiglu_d2048`. |
 | `pilot_partial_rope50` | 50% global RoPE, L4 smoke pilot | 1337 | 32,768,000 | 32,768,000 | 0.44618 | 5.649263828992844 (trainer only) | `risultato inconclusivo` | Obtain L4 NoPE pilot if reopening. |
 | `track_a_partial_rope50` | 50% global RoPE, full budget (L4) | 1337 | 2,999,910,400 | 2,999,910,400 | 20.42265 | [3.002613604068756](../evaluate/output/track_a_partial_rope50_validation_check.json) | `risultato inconclusivo · numerical gain` | Needs matched L4 NoPE control. |
 | `pilot_ple_scale_none` | No PLE scale, 200-update control (H100) | 1337 | 32,768,000 | 32,768,000 | 0.46723 | 5.652327239513397 (trainer only) | `risultato inconclusivo · control` | Short-schedule PLE comparator. |
@@ -120,19 +121,19 @@ Local `runs/` contains extracted directories for `pilot_5070ti`, `cooldown_cosin
 | `pilot_200_a4_ple_pre_norm` | `PLEInjection` pre-norm, 200-step pilot | Missing locally | 32,768,000 | Missing locally (eval `step=200`) | Missing locally | [5.217235580086708](../evaluate/output/pilot_200_a4_ple_pre_norm_validation.json) | `miglioramento · engineering pilot` | Pull Modal logs (incl. step-0 & RMS). |
 | `ablation_a4_ple_pre_norm` | **`PLEInjection` pre-norm (`146.5M` iso-param)** | Missing locally | 2,999,910,400 | Missing locally (eval `step=18310`) | Missing locally | [2.9980889037251472](../evaluate/output/ablation_a4_ple_pre_norm_validation.json) | `miglioramento · preliminary` | Pull Modal logs/diagnostics. |
 
-Additional historical attempts: `cooldown_sqrt` first launch failed before any logged update (`run fallita`), and `PROPOSAL_SWIGLU.md` reports a prior `pilot_swiglu` whose raw artifacts are **Missing locally**.
+Additional historical attempts: `cooldown_sqrt` first launch failed before any logged update (`run fallita`).
 
 ### Modal GPU benchmark / cost pilots
 
-Measured in [gpu_bench_cost_summary.json](../runs/gpu_bench_cost_summary.json) (raw per-pilot logs and exact token counts/CEs are **Missing locally**; `est_3b_hours` and `est_3b_cost_usd` are projections, not measured 3B totals):
+Measured in [gpu_bench_cost_summary.json](../runs/gpu_bench_cost_summary.json) and recovered Modal `runs/gpu_bench_*/{metrics.jsonl,train.log,env.txt}` (all 5 are 200-step / `32,768,000`-token baseline pilots, `seed=1337`, `0` resumes, `data_fingerprint=ab06ee4589f5f8bd151f5ecf83150a901eb2e764cce49d22c48c90927321ff8a`; `est_3b_hours` and `est_3b_cost_usd` are projections, not measured 3B totals):
 
-| Run name | GPU | Pilot wall (s) | Pilot est. cost (USD) | Stage-1 tok/s | Stage-2 tok/s | Projected 3B hours / USD | Status |
-|---|---|---:|---:|---:|---:|---:|---|
-| `gpu_bench_l4` | L4 | 1628.1 | 0.400 | 42,892.4 | 37,881.4 | 20.37 h / \$18.01 | `ok` (systems pilot) |
-| `gpu_bench_a10` | A10 | 1045.9 | 0.344 | 66,359.7 | 59,500.4 | 13.11 h / \$15.52 | `ok` (systems pilot) |
-| `gpu_bench_l40s` | L40S | 1219.8 | 0.689 | 170,247.0 | 151,774.6 | 5.16 h / \$10.49 | `ok` (systems pilot) |
-| `gpu_bench_a100_40gb` | A100-40GB | 988.5 | 0.600 | 210,455.9 | 188,831.3 | 4.17 h / \$9.10 | `ok` (systems pilot) |
-| `gpu_bench_h100` | H100 | 612.7 | 0.687 | 475,855.1 | 422,060.9 | 1.88 h / \$7.57 | `ok` (systems pilot) |
+| Run name | GPU (`env.txt`) | Trainer GPU-h | Pilot wall (s) | Pilot est. cost (USD) | Peak GiB | Final tok/s | Trainer CE (step 200) | Projected 3B hours / USD | Status |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `gpu_bench_l4` | NVIDIA L4 | 0.41959 | 1628.1 | 0.400 | 19.25 | 37,922.13 | 5.653126388788223 | 20.37 h / \$18.01 | `ok` (systems pilot) |
+| `gpu_bench_a10` | NVIDIA A10 | 0.28339 | 1045.9 | 0.344 | 19.25 | 58,839.97 | 5.65328922867775 | 13.11 h / \$15.52 | `ok` (systems pilot) |
+| `gpu_bench_l40s` | NVIDIA L40S | 0.27114 | 1219.8 | 0.689 | 19.25 | 151,331.15 | 5.652790457010269 | 5.16 h / \$10.49 | `ok` (systems pilot) |
+| `gpu_bench_a100_40gb` | NVIDIA A100-SXM4-40GB | 0.26672 | 988.5 | 0.600 | 19.25 | 188,144.55 | 5.652316227555275 | 4.17 h / \$9.10 | `ok` (systems pilot) |
+| `gpu_bench_h100` | NVIDIA H100 80GB HBM3 | 0.16336 | 612.7 | 0.687 | 19.30 | 419,974.01 | 5.652482241392136 | 1.88 h / \$7.57 | `ok` (systems pilot) |
 
 ### Planned or deferred runs
 

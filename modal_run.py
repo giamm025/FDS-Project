@@ -8,6 +8,8 @@ Supported experiments:
 - Experiment 1: Iso-Parameter SwiGLU FFN (`--ffn-type swiglu --d-ff 2048`, plus `--ffn-type reglu2` ablation)
 - Experiment 2: Partial RoPE on Global Layers (`--global-rope-fraction 0.5`, plus `1.0` full-RoPE ablation)
 - Experiment 2 (PLE Static Scale): Fix 640:1 variance imbalance & BF16 truncation (`--ple-static-scale d_model`, plus `ple_dim` ablation)
+- Cooldown Shape: `--decay-shape {linear,cosine,sqrt}`
+- Full Softmax: `--sampled-softmax {pr360,off}`
 - Matched Control: unchanged baseline (`--ffn-type relu2 --d-ff 3072 --global-rope-fraction 0.0 --ple-static-scale none`)
 
 Design goals (aligned with docs/PROTOCOL.md, AGENTS.md, and $30 free-credit budget):
@@ -299,6 +301,8 @@ def train_on_l4(
     horizon_lr_pilot: bool = False,
     n_kv_heads: int = 2,
     ple_pre_norm: bool = False,
+    decay_shape: str = "linear",
+    sampled_softmax: str = "pr360",
 ) -> None:
     """Train MiniPLE on 1x NVIDIA H100 (default, overridable via --gpu) with persistent checkpointing."""
     cfg = _budget_for_mode(pilot, horizon_lr_pilot)
@@ -368,10 +372,11 @@ def train_on_l4(
             "--lr", str(lr),
             "--muon-lr", str(muon_lr),
             "--warmup-tokens", str(cfg["warmup_tokens"]),
+            "--decay-shape", decay_shape,
             "--attn", "flash",
             "--loss-backend", "liger",
             "--dtype", "bf16",
-            "--sampled-softmax", "pr360",
+            "--sampled-softmax", sampled_softmax,
             "--full-softmax-at-decay",
             "--compile",
             "--compile-mode", "max-autotune-no-cudagraphs",
@@ -621,6 +626,8 @@ def main(
     adamw_x4: bool = False,
     n_kv_heads: int = 2,
     ple_pre_norm: bool = False,
+    decay_shape: str = "linear",
+    sampled_softmax: str = "pr360",
 ) -> None:
     """Run the local recipe on Modal, or use --spawn with a current deployment."""
     if horizon_lr_pilot and pilot:
@@ -650,6 +657,14 @@ def main(
             raise ValueError(
                 f"Invalid --ple-static-scale value: {ple_static_scale!r} (expected 'none', 'd_model', or 'ple_dim')."
             )
+        if decay_shape not in {"linear", "cosine", "sqrt"}:
+            raise ValueError(
+                f"Invalid --decay-shape value: {decay_shape!r} (expected 'linear', 'cosine', or 'sqrt')."
+            )
+        if sampled_softmax not in {"pr360", "off"}:
+            raise ValueError(
+                f"Invalid --sampled-softmax value: {sampled_softmax!r} (expected 'pr360' or 'off')."
+            )
         fn_name = "train_on_l4"
         kwargs = {
             "run_name": run_name,
@@ -660,6 +675,8 @@ def main(
             "global_rope_fraction": global_rope_fraction,
             "ple_static_scale": ple_static_scale,
             "ple_pre_norm": ple_pre_norm,
+            "decay_shape": decay_shape,
+            "sampled_softmax": sampled_softmax,
             "seed": seed,
             "resume": resume,
             "pilot": pilot,
@@ -715,6 +732,8 @@ if __name__ == "__main__":
     parser.add_argument("--global-rope-fraction", type=float, default=0.0)
     parser.add_argument("--ple-static-scale", choices=("none", "d_model", "ple_dim"), default="none")
     parser.add_argument("--ple-pre-norm", action=argparse.BooleanOptionalAction, default=False)
+    parser.add_argument("--decay-shape", choices=("linear", "cosine", "sqrt"), default="linear")
+    parser.add_argument("--sampled-softmax", choices=("pr360", "off"), default="pr360")
     parser.add_argument("--seed", type=int, default=1337)
     parser.add_argument("--resume", default="")
     parser.add_argument("--pilot", action="store_true")

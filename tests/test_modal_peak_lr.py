@@ -167,3 +167,53 @@ class ModalPeakLearningRateTests(unittest.TestCase):
             kwargs = sdk.Function.from_name.return_value.spawn.call_args.kwargs
             self.assertEqual(kwargs["run_prefix"], "gpu_bench")
             self.assertEqual(kwargs["gpus"], ["L4", "L40S", "H100"])
+
+    def test_decay_shape_and_sampled_softmax_forwarding(self):
+        spec = importlib.util.spec_from_file_location("modal_decay_softmax_test_launcher", LAUNCHER)
+        launcher = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, modal=modal_stub()):
+            spec.loader.exec_module(launcher)
+
+        with (tempfile.TemporaryDirectory() as mount,
+              patch.object(launcher, "VOL_MOUNT", mount),
+              patch.object(launcher, "_run_and_tee") as execute,
+              patch.object(launcher.subprocess, "check_output", return_value="mock hardware")):
+            data_dir = Path(mount) / "data" / "ultrafineweb_3b"
+            data_dir.mkdir(parents=True, exist_ok=True)
+            (data_dir / "metadata.json").touch()
+
+            launcher.main(action="train", run_name="default_run")
+            default_cmd = execute.call_args.args[0]
+            self.assertEqual(value(default_cmd, "--decay-shape"), "linear")
+            self.assertEqual(value(default_cmd, "--sampled-softmax"), "pr360")
+
+            for shape, softmax in (("cosine", "pr360"), ("sqrt", "pr360"), ("linear", "off")):
+                execute.reset_mock()
+                launcher.main(
+                    action="train",
+                    run_name=f"run_{shape}_{softmax}",
+                    decay_shape=shape,
+                    sampled_softmax=softmax,
+                )
+                cmd = execute.call_args.args[0]
+                self.assertEqual(value(cmd, "--decay-shape"), shape)
+                self.assertEqual(value(cmd, "--sampled-softmax"), softmax)
+
+            with self.assertRaisesRegex(ValueError, "Invalid --decay-shape"):
+                launcher.main(action="train", run_name="bad_shape", decay_shape="exponential")
+            with self.assertRaisesRegex(ValueError, "Invalid --sampled-softmax"):
+                launcher.main(action="train", run_name="bad_softmax", sampled_softmax="invalid")
+
+        sdk = modal_stub()
+        argv = [
+            str(LAUNCHER),
+            "--action", "train",
+            "--run-name", "cli_test",
+            "--decay-shape", "sqrt",
+            "--sampled-softmax", "off",
+        ]
+        with patch.dict(sys.modules, modal=sdk), patch.object(sys, "argv", argv):
+            runpy.run_path(str(LAUNCHER), run_name="__main__")
+            kwargs = sdk.Function.from_name.return_value.spawn.call_args.kwargs
+            self.assertEqual(kwargs["decay_shape"], "sqrt")
+            self.assertEqual(kwargs["sampled_softmax"], "off")

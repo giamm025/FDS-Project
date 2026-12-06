@@ -30,15 +30,17 @@ OUT_DIR=runs/cooldown_linear_replay DECAY_SHAPE=linear bash scripts/train_branch
 
 The square-root worker shows two launches from the same root. The first logs Triton autotuning resource errors with no update records. The cause of termination and actual GPU time are **Missing locally**. The second completes. The `pilot_5070ti` log also contains autotuning resource warnings but records full completion. The earlier cooldown CSV is available with `git show fddb9ba:evaluate/output/confronto_cooldown.csv`. The current [comparison CSV](../evaluate/output/comparison.csv) includes both branches, with the pre-branch curve unobserved in their own logs.
 
+The local `pilot_5070ti/stage1_end.pt` hashes to `5961ca46cd02d737828325726d71c95c80438cb75211e3f06c140b9b063511a0`. The branch root at `runs/cooldown_roots/stage1_end.pt` was absent from both local and Modal inventories. Its SHA256 and a byte-for-byte match to the pilot remain Missing.
+
 ## Experiment ledger
 
 Exact historical launch strings, run revision/diffs and prepared corpus metadata file hashes are **Missing locally** for recorded runs unless stated. Logs preserve the effective arguments and corpus fingerprint. [Data hashes and schedule](PROPOSAL.md#data-provenance) · [Timing boundaries](PROPOSAL.md#team-and-common-protocol). Peak is the largest logged allocated value in GiB. Throughput is measured in targets/s over the final logged training window. End-to-end throughput remains unreported. GPU-hours are derived from trainer timestamps. The logged branch interval starts after the shared checkpoint. It excludes the root training and any unlogged time.
 
 | Run | Change | Seed | Checkpoint targets | Actual exposures | GPU / logged GPU-hours | Peak GiB / final targets/s | Frozen CE | Status and next decision |
 |---|---|---:|---:|---|---|---|---:|---|
-| [pilot_5070ti](../runs/pilot_5070ti/metrics.jsonl) | Local linear ReLU² reference, full budget | 1337 | 2,999,910,400 | 2,999,910,400 | RTX 5070 Ti (previous proposal) / 11.03939 | 4.48 / 76532.79 | [3.008884519338608](../evaluate/output/pilot_5070ti_validation_check.json) | risultato inconclusivo · reference. Use as exploratory cooldown comparison. |
-| [cooldown_cosine](../runs/cooldown_cosine/metrics.jsonl) | Cosine schedule | 1337 | 2,999,910,400 | 899,973,120 new + 2,099,937,280 inherited | RTX 5070 Ti (previous proposal) / 3.33377 | 4.47 / 76562.81 | [3.013065218925476](../evaluate/output/cooldown_cosine_validation_check.json) | risultato inconclusivo. Recover same-root linear replay. |
-| [cooldown_sqrt](../runs/cooldown_sqrt/metrics.jsonl) | Square-root schedule | 1337 | 2,999,910,400 | ≥ 899,973,120 new + 2,099,937,280 inherited | RTX 5070 Ti (previous proposal) / ≥ 3.40790 | 4.46 / 77003.78 | [3.0076755806803703](../evaluate/output/cooldown_sqrt_validation_check.json) | risultato inconclusivo. Recover root and first-attempt cost. |
+| `pilot_5070ti` | Local linear ReLU² reference, full budget | 1337 | 2,999,910,400 | 2,999,910,400 | RTX 5070 Ti (previous proposal) / 11.03939 | 4.48 / 76532.79 | [3.008884519338608](../evaluate/output/pilot_5070ti_validation_check.json) | risultato inconclusivo · reference. Use as exploratory cooldown comparison. |
+| `cooldown_cosine` | Cosine schedule | 1337 | 2,999,910,400 | 899,973,120 new + 2,099,937,280 inherited | RTX 5070 Ti (previous proposal) / 3.33377 | 4.47 / 76562.81 | [3.013065218925476](../evaluate/output/cooldown_cosine_validation_check.json) | risultato inconclusivo. Recover same-root linear replay. |
+| `cooldown_sqrt` | Square-root schedule | 1337 | 2,999,910,400 | ≥ 899,973,120 new + 2,099,937,280 inherited | RTX 5070 Ti (previous proposal) / ≥ 3.40790 | 4.46 / 77003.78 | [3.0076755806803703](../evaluate/output/cooldown_sqrt_validation_check.json) | risultato inconclusivo. Recover root and first-attempt cost. |
 
 | Run | Recorded corpus path | Initialization / interruption / resume | Final checkpoint SHA256 | Zero-shot evidence |
 |---|---|---|---|---|

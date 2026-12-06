@@ -34,13 +34,15 @@ The candidate diagnostic reports CE **2.97235009979756** at positions 256–2047
 
 ## Experiment ledger
 
-Exact historical launch strings, run revision/diffs and prepared corpus metadata file hashes are **Missing locally** for recorded runs unless stated. Logs preserve the effective arguments and corpus fingerprint. [Data hashes and schedule](PROPOSAL.md#data-provenance) · [Timing boundaries](PROPOSAL.md#team-and-common-protocol). Peak is the largest logged allocated value in GiB. Throughput is measured in targets/s over the final logged training window. End-to-end throughput remains unreported. GPU-hours are derived from trainer timestamps. The pilot score comes from trainer validation. Its standalone scorer JSON and pilot benchmarks are **Missing locally**.
+Exact historical launch strings and run revisions/diffs are **Missing locally**. The matching Modal manifest hashes are in the master proposal. Logs preserve the effective arguments and corpus fingerprint. [Data hashes and schedule](PROPOSAL.md#data-provenance) · [Timing boundaries](PROPOSAL.md#team-and-common-protocol). Peak is the largest logged allocated value in GiB. Throughput is measured in targets/s over the final logged training window. End-to-end throughput remains unreported. GPU-hours are derived from trainer timestamps. The pilot score comes from trainer validation. Its standalone scorer JSON and pilot benchmarks are **Missing locally**.
+
+The local trial and pilot `env.txt` files record NVIDIA L4, driver 620.70.06, CUDA UMD 13.5, PyTorch 2.8.0+cu128 with CUDA 12.8 and FlashAttention 2.8.3.post1. Their logged corpus fingerprints match the recovered 3B and 32M manifests, respectively. [Manifest hashes](PROPOSAL.md#data-provenance)
 
 | Run | Change | Seed | Checkpoint targets | Actual exposures | GPU / logged GPU-hours | Peak GiB / final targets/s | Frozen CE | Status and next decision |
 |---|---|---:|---:|---|---|---|---:|---|
-| [pilot_partial_rope50](../runs/pilot_partial_rope50/metrics.jsonl) | 50% global RoPE, L4 smoke pilot | 1337 | 32,768,000 | 32,768,000 | L4 / 0.44618 | 19.26 / 37936.70 | 5.649263828992844 (trainer only) | risultato inconclusivo. Obtain same-hardware NoPE pilot if reopening. |
-| [track_a_ple_scale_none](../runs/track_a_ple_scale_none/metrics.jsonl) | No PLE scale, full budget | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 2.41558 | 19.29 / 418650.60 | [3.009510323405266](../evaluate/output/track_a_ple_scale_none_validation_check.json) | risultato inconclusivo · control. Retain as PLE comparator. |
-| [track_a_partial_rope50](../runs/track_a_partial_rope50/metrics.jsonl) | 50% global RoPE, full budget | 1337 | 2,999,910,400 | 2,999,910,400 | L4 / 20.42265 | 19.25 / 37473.39 | [3.002613604068756](../evaluate/output/track_a_partial_rope50_validation_check.json) | risultato inconclusivo · numerical gain. Evaluate against a matched L4 NoPE control. |
+| `pilot_partial_rope50` | 50% global RoPE, L4 smoke pilot | 1337 | 32,768,000 | 32,768,000 | L4 / 0.44618 | 19.26 / 37936.70 | 5.649263828992844 (trainer only) | risultato inconclusivo. Obtain same-hardware NoPE pilot if reopening. |
+| `track_a_ple_scale_none` | No PLE scale, full budget | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 2.41558 | 19.29 / 418650.60 | [3.009510323405266](../evaluate/output/track_a_ple_scale_none_validation_check.json) | risultato inconclusivo · control. Retain as PLE comparator. |
+| `track_a_partial_rope50` | 50% global RoPE, full budget | 1337 | 2,999,910,400 | 2,999,910,400 | L4 / 20.42265 | 19.25 / 37473.39 | [3.002613604068756](../evaluate/output/track_a_partial_rope50_validation_check.json) | risultato inconclusivo · numerical gain. Evaluate against a matched L4 NoPE control. |
 
 | Run | Recorded corpus path | Initialization / interruption / resume | Final checkpoint SHA256 | Zero-shot evidence |
 |---|---|---|---|---|

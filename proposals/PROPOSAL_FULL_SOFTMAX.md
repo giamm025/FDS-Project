@@ -40,10 +40,12 @@ run_full_softmax_comparison track_a_full_softmax off
 
 Exact historical launch strings, run revision/diffs and prepared corpus metadata file hashes are **Missing locally** for recorded runs unless stated. Logs preserve the effective arguments and corpus fingerprint. [Data hashes and schedule](PROPOSAL.md#data-provenance) · [Timing boundaries](PROPOSAL.md#team-and-common-protocol). Peak is the largest logged allocated value in GiB. Throughput is measured in targets/s over the final logged training window. End-to-end throughput remains unreported. GPU-hours are derived from trainer timestamps. Both preparations logged successful verification of the prepared frozen tokenizer and validation. The raw training log has 1,832 observations in each arm. The full-softmax run logs all candidate counts as 32,768.
 
+Modal holds final checkpoint files for both arms. The trainer logs and preparation confirmations are available locally. Both use the local corpus fingerprint `4fe744660bcb81e8f1f73cfd9bb08df1dd7bcd91b21e72e599bd6847177ffc30`. The recovered Modal 3B manifest has a different fingerprint. The original local manifest hash and machine environment remain Missing.
+
 | Run | Change | Seed | Checkpoint targets | Actual exposures | GPU / logged GPU-hours | Peak GiB / final targets/s | Frozen CE | Status and next decision |
 |---|---|---:|---:|---|---|---|---:|---|
-| [track_a_control](../runs/track_a_control/metrics.jsonl) | PR360 before cooldown, full vocabulary during cooldown | 1337 | 2,999,910,400 | 2,999,910,400 | Missing locally / 11.80186 | 4.49 / 67441.70 | [3.0099547803401947](../evaluate/output/track_a_control_validation_check.json) | risultato inconclusivo · control. Use for full-softmax comparison. |
-| [track_a_full_softmax](../runs/track_a_full_softmax/metrics.jsonl) | Full vocabulary for all training updates | 1337 | 2,999,910,400 | 2,999,910,400 | Missing locally / 13.17781 | 4.47 / 67474.79 | [3.0122066661715508](../evaluate/output/track_a_full_softmax_validation_check.json) | risultato inconclusivo · numerical deterioration. Retain as negative exploration. |
+| `track_a_control` | PR360 before cooldown, full vocabulary during cooldown | 1337 | 2,999,910,400 | 2,999,910,400 | Missing locally / 11.80186 | 4.49 / 67441.70 | [3.0099547803401947](../evaluate/output/track_a_control_validation_check.json) | risultato inconclusivo · control. Use for full-softmax comparison. |
+| `track_a_full_softmax` | Full vocabulary for all training updates | 1337 | 2,999,910,400 | 2,999,910,400 | Missing locally / 13.17781 | 4.47 / 67474.79 | [3.0122066661715508](../evaluate/output/track_a_full_softmax_validation_check.json) | risultato inconclusivo · numerical deterioration. Retain as negative exploration. |
 
 | Run | Recorded corpus path | Initialization / interruption / resume | Final checkpoint SHA256 | Zero-shot evidence |
 |---|---|---|---|---|

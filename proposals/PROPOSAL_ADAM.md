@@ -17,7 +17,7 @@
 
 ## Training commands
 
-These are **planned** commands, verified against the current [Modal launcher](../modal_run.py). Wait for preparation before launching the paired pilot. Reuse an existing planned control only after verifying its fingerprint and evaluation.
+These are reproduction commands for the current launcher. Exact historical argv is **Missing**. The pilot commands describe the original plan. [Modal launcher](../modal_run.py)
 
 ```bash
 modal run modal_run.py --action prepare --horizon-lr-pilot
@@ -44,6 +44,8 @@ Exact historical launch strings and run revisions/diffs are **Missing locally**.
 | `horizon_lr_control` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `743bb1e8f373120185ec2c61ab60e7eb501ee18ef1e14231f181fb9b01c153b1` | [Four tasks](../evaluate/output/horizon_lr_control_benchmarks.json) |
 | `horizon_lr_x4` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `5e2323910cbc83694f291af96f5ab4cefe6995f0ff7d6ba7be67860167ab42e4` | [Four tasks](../evaluate/output/horizon_lr_x4_benchmarks.json) |
 | `horizon_lr_muon_x4` | `/vol/data/ultrafineweb_3b` | Scratch then same-run `latest.pt` at 12,000. At least 119,603,200 replayed tokens. Historical resume SHA Missing locally. | `466a99af7024cfa1e74ec83493ff7c2f4a62f656d64704f74471973bee33ed74` | [Four tasks](../evaluate/output/horizon_lr_muon_x4_benchmarks.json) |
+
+The evaluator records final checkpoint SHA256 `c223849c0d1862b7b9d4e6b0ba1e15b64e1a4482c8c1ba0d9141497bed6ab793`. Checkpoint bytes are **Missing** in the recovery locations. [Zero-shot suite](../evaluate/output/horizon_lr_adamw_x4_benchmarks.json) · [Position buckets](../evaluate/output/horizon_lr_adamw_x4_position.json)
 
 ### Planned or deferred runs
 

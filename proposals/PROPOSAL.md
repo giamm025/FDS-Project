@@ -12,10 +12,10 @@ Final CE across tried candidates served as **exploratory screening (screening es
 - **Hypothesis and mechanism** — For the proposed main recipe, larger joint peak updates can improve short-horizon optimization. This also raises the integrated Muon decay effect at the same decay coefficient. The group ablations probe the source of the gain. Each other family states its own mechanism below.
 - **Primary metric and success criterion** — Full-vocabulary ordinary next-token CE over the first 128 × 2,048 frozen targets (262,144) using `scripts/evaluate_loss.py` with matched settings. Require the exact 2,999,910,400 exposures, a matched control, stable gradients and a candidate-minus-control CE difference ≤ −0.010 nats for the proposed main modification. The 0.010 cutoff is a practical criterion. Seed variability remains unmeasured.
 - **Controls** — Preserve reconstructed training bytes/order, vocabulary 32,768, context 2,048, causal targets, optimizer coefficients, mixture, validation and benchmark examples and seed. Within each family change the stated factor only, with family-specific hardware/configuration caveats below. Initial seed 1337. Scratch starts have no inherited weights or tokens. The cooldown branches reuse a scratch stem and recorded resumes reuse earlier state from the same run.
-- **Parameters and expected memory** — The 16 local full and pilot logs report 146,496,016 trainable parameters. These models store and deploy the same total, including tied token embedding/head storage once and the entire PLE lookup. There are zero auxiliary heads. At full-vocabulary inference the active-per-token inventory is 108,748,432 unique scalars under the convention of counting dense weights and one static PLE row (1,152 of 37,748,736 lookup scalars). Sampled training touches a variable subset of tied head rows and loads a single static PLE row per input token. The logged peaks measure allocated memory. Numeric expected and reserved VRAM values are **Missing locally**. MHA's count is a design prediction pending its raw logs. [Model](../model.py) · [Parameter band and accounting](../docs/PROTOCOL.md)
+- **Parameters and expected memory** — The reference architecture has 146,496,016 trainable parameters. The eight-KV-head A3 full run logs 155,343,376. For the reference, the model stores and deploys the same trainable total, including tied token embedding/head storage once and the entire PLE lookup. There are zero auxiliary heads. At full-vocabulary inference the reference active-per-token inventory is 108,748,432 unique scalars under the convention of counting dense weights and one static PLE row (1,152 of 37,748,736 lookup scalars). Sampled training touches a variable subset of tied head rows and loads a single static PLE row per input token. The logged peaks measure allocated memory. Numeric expected and reserved VRAM values are **Missing locally**. [Model](../model.py) · [Parameter band and accounting](../docs/PROTOCOL.md)
 - **Full token budget, schedule and stopping** — 20 sequences × 4 microbatches × 2,048 targets = 163,840/update. Stop at 18,310 completed updates, save `final_l3_mix.pt` and keep all segment logs. Baseline warmup is 62 updates for a requested 10M tokens, then stable LR until the 12,817-update boundary, then 5,493 decay updates. AdamW/Muon peaks are 0.0006/0.0008 unless explicitly varied. Baseline uses PR360 before cooldown and full softmax during cooldown. Evaluate every 250 updates (40,960,000 targets) and at final. Stop unstable pilots on nonfinite gradients or unrecoverable failures and retain raw logs.
 - **Hardware, cost and allocation** — Course protocol specifies one allocated RTX 3090. Measured local evidence includes H100, L4 and a reported RTX 5070 Ti setup. Approved budget and deviations are **Missing locally**. GPU-hours in the ledgers use one GPU times logged seconds divided by 3,600. They span trainer `start` to `complete` including final save and intervening work. Setup before `start`, billing, offline prep, evaluation jobs and missing attempt tails require separate accounting. For incomplete segments, the last logged event supplies a lower bound. Keep resumed replay and downtime visible.
-- **Pilot, correctness and ablation** — CPU preflight at `6b97ea6ee56c6f9d91a855c3561d87899e8e4480` passed the starter check, all 69 unit tests and frozen verification. In the WSL evaluation environment at `e3c7bbf6715dc7741ec2e047083142c96c4287f7`, `python scripts/check_starter.py`, `python scripts/verify_artifacts.py --checkpoints none` and `python -m unittest discover -s tests -v` passed, with 81 tests. The main recipe's tests cover optimizer peaks, schedules and resume guards. Muon-only was measured with replay, and the recovered AdamW-only full run logged zero replay.
+- **Pilot, correctness and ablation** — Pilot conditions and advancement rules are in the family proposals. CPU preflight at audit checkout `6b97ea6ee56c6f9d91a855c3561d87899e8e4480` passed `check_starter.py`, all 69 unit tests and `verify_artifacts.py --checkpoints none`. Recovery verification in the installed WSL environment at `e3c7bbf6715dc7741ec2e047083142c96c4287f7` passed `python3 scripts/check_starter.py`, `python -m unittest discover -s tests -v` (81 tests), and `python scripts/verify_artifacts.py --checkpoints none` (three frozen files). The main recipe's tests cover optimizer peaks, schedule and resume compatibility. Muon-only 4× was measured with replay. The full AdamW-only 4× arm has tracked evaluation and curve records, with raw trainer provenance **Missing**.
 - **Final evaluation** — Use matched CUDA BF16, FlashAttention and Liger with the same batch size. Report final CE, full loss curves and unlimited zero-shot HellaSwag, PIQA, ARC-Easy and ARC-Challenge, retaining both raw and normalized results. Use the instructor-held-out split if supplied. Code revision, manifests, checkpoint hashes and evidence gaps are in the ledger and [TODO report](../TODO_REPORT.md).
 - **Primary references and risks** — [Track A brief](../docs/TRACKS.md#a-lower-loss-at-the-same-token-budget) · [Protocol](../docs/PROTOCOL.md) · [Deliverables](../docs/DELIVERABLES.md) · [Course handout](../assignment/project_assigment.pdf). Screening on the public split, a single seed, replay, incomplete launch provenance and hardware departures limit selection and interpretation.
 
@@ -25,23 +25,21 @@ The supplied preparation defaults pin English Ultra-FineWeb L2 to `openbmb/Ultra
 
 | Corpus and use | Recorded `data_fingerprint` | Prepared `metadata.json` file SHA256 |
 |---|---|---|
-| `data/ultrafineweb_3b`, local runs and cooldown | `4fe744660bcb81e8f1f73cfd9bb08df1dd7bcd91b21e72e599bd6847177ffc30` | Missing locally |
-| `/vol/data/ultrafineweb_3b`, Modal full runs with matching fingerprints | `2d5d8bebb022b2b7b1d29259c5c4b852140409f234f2c67b5bb5ac70982d57b3` | `72b2c7cd7bffdf2010194fbcd37c95e100f7d08161a4437647b57fbf3d88c12a` |
-| `/vol/data/pilot_32m`, 200-step pilots with matching fingerprints | `ab06ee4589f5f8bd151f5ecf83150a901eb2e764cce49d22c48c90927321ff8a` | `c8f581d997e837f51cfe88c8f1efb79cdd8c0e630d7614b68669652b1f9cd197` |
+| `data/ultrafineweb_3b`, local runs and cooldown | `4fe744660bcb81e8f1f73cfd9bb08df1dd7bcd91b21e72e599bd6847177ffc30` | `d7b59a11f3b6755bdf9fb6cd882a4614de0060583c35f30ee5528c7959a68107` |
+| `/vol/data/ultrafineweb_3b`, Modal full runs | `2d5d8bebb022b2b7b1d29259c5c4b852140409f234f2c67b5bb5ac70982d57b3` | `72b2c7cd7bffdf2010194fbcd37c95e100f7d08161a4437647b57fbf3d88c12a` |
+| `/vol/data/pilot_32m`, observed 200-step pilots | `ab06ee4589f5f8bd151f5ecf83150a901eb2e764cce49d22c48c90927321ff8a` | Missing locally |
 | `/vol/data/horizon_lr_1500` or separate local pilot corpus | Not yet run in the available evidence | Missing locally |
 
-Both Modal manifests and preparation logs were recovered from `miniple-storage`. Cached text is under `runs/_modal_recovery/data/`. The trainer hashes a canonical JSON serialization. The canonical hashes above match the local start events for the corresponding corpora. Both manifests record the source revisions above, packing version 2, preparation seed 1337, and frozen validation/tokenizer hashes. Training fingerprints for the four later ablations and their two pilots remain Missing.
+The trainer hashes a canonical JSON serialization. The on-disk manifest and A4 transfer manifest have different fingerprints, with the tokenizer source path accounting for the difference. The manifest downloaded from the active Modal volume matched the A4 transfer byte for byte. The two local corpus copies yielded identical SHA256s for each packed shard and the tokenizer. Direct hashes of today's remote shard bytes remain **Missing**. [Frozen reference manifest](../baselines/validation/manifest.json)
 
-A read-only CPU check hashed the packed shards on the Modal volume. These are hashes of the inspected volume contents. The run logs identify the historical corpus by manifest fingerprint. The historical local shards remain Missing. Both Modal copies of `val_l2.bin` and `tokenizer.json` match the bundled hashes below. The local checksum report is `runs/_modal_recovery/data/shard_hashes.json`. [Modal checksum job](https://modal.com/apps/mercuri-2145783/main/ap-I2jpLPFIsOKAhtyZoajQo9)
-
-| Packed shard | SHA256 `/vol/data/ultrafineweb_3b` | SHA256 `/vol/data/pilot_32m` |
-|---|---|---|
-| `stage1_l2.bin` | `9f00d14ab300ca87c502f5f7ac5a74b2a17c2acab62f82e9f8513501cbdde454` | `1e620136626d02d875eebcafada7ef775e703af86395cd2a539937102e25bd61` |
-| `decay_l2.bin` | `138786abc20a07f3e162b815ac71029fe65dbfd07cec06ea013499b0323fe007` | `e52bba4188de59dba46b01a48803a2b15a27a4dc3a75e389a83690889f18c646` |
-| `decay_l3_qa.bin` | `1c50faaeecd7f1b4dfbe3633c2482328336eab3125944c5cfde99382252f5b4c` | `18a7faf4afc656cc11374fa69b747136cb3846413550426699a7cc6a4e93d1d1` |
-| `decay_l3_style.bin` | `4781f76e372668310009b5f67578fb6393856212ac2853c3bf6554df4cd510de` | `c9c623d03e25810dd8026400c9321de44d27b4a81d919f644254929e2af226c4` |
-
-The audit also verified the three bundled files directly. [Frozen reference manifest](../baselines/validation/manifest.json)
+| Prepared file | SHA256 in both local copies |
+|---|---|
+| `stage1_l2.bin` | `9f00d14ab300ca87c502f5f7ac5a74b2a17c2acab62f82e9f8513501cbdde454` |
+| `decay_l2.bin` | `138786abc20a07f3e162b815ac71029fe65dbfd07cec06ea013499b0323fe007` |
+| `decay_l3_qa.bin` | `1c50faaeecd7f1b4dfbe3633c2482328336eab3125944c5cfde99382252f5b4c` |
+| `decay_l3_style.bin` | `4781f76e372668310009b5f67578fb6393856212ac2853c3bf6554df4cd510de` |
+| `val_l2.bin` | `cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8` |
+| `tokenizer.json` | `78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272` |
 
 | Bundled asset | SHA256 |
 |---|---|
@@ -53,11 +51,11 @@ The audit also verified the three bundled files directly. [Frozen reference mani
 
 | Family | Control | Candidate and ablation | Decision |
 |---|---|---|---|
-| [Horizon LR](PROPOSAL_HORIZON_LR.md) | `horizon_lr_control`, H100, exact exposure | `horizon_lr_x4`, `horizon_lr_muon_x4`, `ablation_a1_muon_2x` | Provisional joint modification. Muon-4× replay and missing Muon-2× training provenance limit the group comparisons. |
-| [AdamW follow-up](PROPOSAL_ADAM.md) | Horizon 1× arms | AdamW-only 4× short and full | Full complete with zero logged replay. Shared evaluator geometry and short-run evidence pending. |
-| [PLE scaling](PROPOSAL_PLE_STATIC_SCALE.md) | `track_a_ple_scale_none` and planned A2 comparator `horizon_lr_control` | `track_a_ple_scale_d_model`, both earlier pilots and `ablation_a2_ple_scale_ple_dim` | The √640 arm replayed training targets. The √64 full arm has archived evaluation with actual exposure Missing. |
-| [Eight KV heads](PROPOSAL_MHA_KV8.md) | Planned `horizon_lr_control` | `pilot_200_a3_mha_kv8` and `ablation_a3_mha_kv8` | Archived pilot and full evaluations. Training provenance pending. |
-| [PLE pre-norm](PROPOSAL_PLE_PRE_NORM.md) | Planned `horizon_lr_control` | `pilot_200_a4_ple_pre_norm` and `ablation_a4_ple_pre_norm` | Archived pilot and full evaluations. Start and final diagnostics pending. |
+| [Horizon LR](PROPOSAL_HORIZON_LR.md) | `horizon_lr_control`, H100, exact exposure | `horizon_lr_x4`, `horizon_lr_muon_x4`, `ablation_a1_muon_2x` | Provisional main modification. Joint peaks beat matched 1×. Muon-only 4× has replay. A1 completed with exact logged exposure. |
+| [AdamW follow-up](PROPOSAL_ADAM.md) | Horizon 1× arms | AdamW-only 4× short and full | Full evaluation recovered, with raw trainer provenance missing. The proposed short arm remains unverified. |
+| [PLE scaling](PROPOSAL_PLE_STATIC_SCALE.md) | `track_a_ple_scale_none` for the older dose study, `horizon_lr_control` for A2 | `track_a_ple_scale_d_model`, shorter pilots, `ablation_a2_ple_scale_ple_dim` | Older full dose has excess exposure. A2 completed with exact logged exposure. |
+| Eight KV heads (`PROPOSAL_MHA_KV8.md`) | `horizon_lr_control` | `pilot_200_a3_mha_kv8`, `ablation_a3_mha_kv8` | Lowest standalone CE in the recovered comparison. Confirm with matched evaluator geometry and recovered launch provenance. |
+| PLE pre-normalization (`PROPOSAL_PLE_PRE_NORM.md`) | `horizon_lr_control` | `pilot_200_a4_ple_pre_norm`, `ablation_a4_ple_pre_norm` | Exact logged full-run exposure. Initial diagnostics are missing. |
 | [Iso-parameter FFN](PROPOSAL_SWIGLU.md) | Planned `track_a_control_l4`. Available H100 ReLU² and local RTX reference are exploratory. | `track_a_swiglu_d2048` / `swiglu_d2048`. ReGLU² deferred. | Numerically worse and inconclusive. |
 | [Full softmax](PROPOSAL_FULL_SOFTMAX.md) | `track_a_control`, PR360 before cooldown | `track_a_full_softmax` / `full_softmax` | Small final deterioration, inconclusive. Same recorded corpus/configuration with hardware provenance pending. |
 | [Cooldown shape](PROPOSAL-cosine-sqrt.md) | Planned same-root linear replay. `pilot_5070ti` is exploratory. | `cooldown_cosine` and `cooldown_sqrt` | Both exploratory. The original stem SHA and linear replay are missing. |
@@ -73,7 +71,7 @@ The audit also verified the three bundled files directly. [Frozen reference mani
 | Unlimited zero-shot benchmarks | [Candidate JSON](../evaluate/output/horizon_lr_x4_benchmarks.json) and [control JSON](../evaluate/output/horizon_lr_control_benchmarks.json) have `zero_shot=true` and `limit=null`. |
 | Curves | [Validation CE CSV](../evaluate/output/comparison.csv) and [plot](../evaluate/output/comparison.png) exist. Finish matched figures for the report with phase boundaries and objective-specific training curves. |
 | Parameter, cost and correctness | Parameter totals, group split, peak allocated memory, final throughput and logged GPU intervals are available. An audit of process timing, accounting across attempts and reserved memory is pending. Peak and resume CPU tests passed. |
-| Matched control and meaningful ablation | The archived 1× H100 control matches the recorded joint-arm settings except the peaks. Muon-4× replayed targets. The AdamW-only arm logged exact exposures and used batch size 20 in its standalone evaluator. Its matched recheck is pending. |
+| Matched control and meaningful ablation | The archived 1× H100 control matches the recorded settings except the peaks. Muon-only 4× has replay. AdamW-only 4× has standalone evaluation, with exact exposure and trainer provenance **Missing**. Confirm the environment and exact exposure before interpreting group interactions. |
 | Held-out / course hardware | Instructor-held-out output and evidence of RTX 3090 approval or confirmation **Missing locally**. |
 
 From the repository root in the configured evaluation environment, use the same commands and precision for both trusted checkpoints. The commands reproduce the stored Horizon CE settings. For the other full families, the archived frozen CE reports use `--batch-size 20`. Omit `--limit` for benchmarks. Use a fresh output directory so existing reports stay intact.
@@ -98,9 +96,9 @@ The commands above are reproducible checks. This audit reads the archived evalua
 
 ## Experiment ledger
 
-Run names identify the local raw metrics directories. CE links to the reloaded full-vocabulary report where present. Trainer-only pilot CE is identified in the table. Checkpoint targets measure the retained trajectory. Actual exposures include logged replay, and branch rows show new and inherited targets. The earlier audit hashed and inspected 15 local final checkpoints. This recovery also verified the AdamW-only checkpoint hash against its evaluator record. For exact configs, resume segments, SHA256s and open fields, use the family proposals above.
+Run names identify the raw evidence. CE links to the reloaded full-vocabulary report where present. Trainer-only pilot CE is identified in the table. The checkpoint target count measures the retained trajectory. Actual exposures include logged replay, and branch rows show new and inherited targets. Lower bounds cover logged evidence. The earlier audit hashed and inspected 15 final checkpoints. The recovery audit separately hashed the four A1–A4 finals. For exact configs, resume segments, SHA256s and open fields, use the family proposals above.
 
-The recorded intervals for the 16 local runs sum to **98.58093 GPU-hours**, rounded. This is a lower bound on project compute. Actual allocation hours, unlogged attempt tails and the evaluation-only arms' training costs remain open.
+The earlier audit recorded **96.49350 GPU-hours**, rounded. The four recovered runs add **8.253884223 logged GPU-hours**, rounded. These intervals give a lower bound on project compute. Actual allocation hours, unlogged attempt tails and missing run costs remain open.
 
 | Run | Change | Seed | Checkpoint targets | Actual exposures | GPU-hours from logs | Frozen CE | Status | Next decision |
 |---|---|---:|---:|---|---:|---:|---|---|
@@ -119,13 +117,13 @@ The recorded intervals for the 16 local runs sum to **98.58093 GPU-hours**, roun
 | `horizon_lr_control` | 1× AdamW / 1× Muon | 1337 | 2,999,910,400 | 2,999,910,400 | 1.91754 | [3.0081390477716923](../evaluate/output/horizon_lr_control_validation.json) | risultato inconclusivo · control | Use as matched full comparator. |
 | `horizon_lr_x4` | 4× AdamW / 4× Muon | 1337 | 2,999,910,400 | 2,999,910,400 | 1.89717 | [2.9946908336132765](../evaluate/output/horizon_lr_x4_validation.json) | miglioramento · preliminary | Confirm selection and course hardware, finish provenance. |
 | `horizon_lr_muon_x4` | 1× AdamW / 4× Muon | 1337 | 2,999,910,400 | ≥ 3,119,513,600 | ≥ 2.05302 | [3.0191875733435154](../evaluate/output/horizon_lr_muon_x4_validation.json) | peggioramento · replayed ablation | Recover replay tails or repeat at exact exposure. |
-| `horizon_lr_adamw_x4` | 4× AdamW / 1× Muon | 1337 | 2,999,910,400 | 2,999,910,400 | 2.087435955206553 | [2.9891551434993744](../evaluate/output/horizon_lr_adamw_x4_validation.json) | Complete, H100, zero logged replay | Compare at a common evaluator batch size. [VRAM, throughput, config and SHA256](PROPOSAL_ADAM.md#recovered-full-run) |
-| `ablation_a1_muon_2x` | Intermediate Muon peak | Missing | 2,999,910,400 | Missing | Missing | [3.0029511526226997](../evaluate/output/ablation_a1_muon_2x_validation.json) | Archived standalone evaluation | Recover training logs. |
-| `ablation_a2_ple_scale_ple_dim` | Intermediate PLE static scale | Missing | 2,999,910,400 | Missing | Missing | [2.9993264749646187](../evaluate/output/ablation_a2_ple_scale_ple_dim_validation.json) | Archived standalone evaluation | Recover training logs. |
-| `pilot_200_a3_mha_kv8` | Eight KV heads, pilot | Missing | 32,768,000 | Missing | Missing | [5.673532426357269](../evaluate/output/pilot_200_a3_mha_kv8_validation.json) | Archived standalone evaluation | Recover pilot stability and resource evidence. |
-| `ablation_a3_mha_kv8` | Eight KV heads, full | Missing | 2,999,910,400 | Missing | Missing | [2.9841707572340965](../evaluate/output/ablation_a3_mha_kv8_validation.json) | Archived standalone evaluation | Recover training logs. |
-| `pilot_200_a4_ple_pre_norm` | PLE pre-norm, pilot | Missing | 32,768,000 | Missing | Missing | [5.217235580086708](../evaluate/output/pilot_200_a4_ple_pre_norm_validation.json) | Archived standalone evaluation | Recover step-0 CE and layer diagnostics. |
-| `ablation_a4_ple_pre_norm` | PLE pre-norm, full | Missing | 2,999,910,400 | Missing | Missing | [2.9980889037251472](../evaluate/output/ablation_a4_ple_pre_norm_validation.json) | Archived standalone evaluation | Recover training logs and layer diagnostics. |
+| `horizon_lr_adamw_x4` | AdamW-only 4× experiment, effective args Missing | Missing | 2,999,910,400 | Missing | Missing | [2.9891551434993744](../evaluate/output/horizon_lr_adamw_x4_validation.json) | Full evaluation and archived curve | Recover trainer history and match standalone eval batch sizes. |
+| `ablation_a1_muon_2x` | 1× AdamW / 2× Muon | 1337 | 2,999,910,400 | 2,999,910,400 · zero logged replays | 1.978182692 | [3.0029511526226997](../evaluate/output/ablation_a1_muon_2x_validation.json) | Completed · exact logged exposure | Compare with matched evaluator geometry. |
+| `ablation_a2_ple_scale_ple_dim` | Static PLE scale √64 | 1337 | 2,999,910,400 | 2,999,910,400 · zero logged replays | 2.184100033 | [2.9993264749646187](../evaluate/output/ablation_a2_ple_scale_ple_dim_validation.json) | Completed · exact logged exposure | Keep the prior √640 run's replay caveat. |
+| `pilot_200_a3_mha_kv8` | Eight-KV-head pilot, effective args Missing | Missing | 32,768,000 | Missing | Missing | [5.673532426357269](../evaluate/output/pilot_200_a3_mha_kv8_validation.json) | Standalone pilot evaluation | Recover trainer history. |
+| `ablation_a3_mha_kv8` | Eight KV heads | 1337 | 2,999,910,400 | 2,999,910,400 · zero logged replays | 2.075463972 | [2.9841707572340965](../evaluate/output/ablation_a3_mha_kv8_validation.json) | Completed · lowest recovered standalone CE | Confirm matched control and selection. |
+| `pilot_200_a4_ple_pre_norm` | PLE pre-normalization pilot, effective args Missing | Missing | 32,768,000 | Missing | Missing | [5.217235580086708](../evaluate/output/pilot_200_a4_ple_pre_norm_validation.json) | Standalone pilot evaluation | Recover start and final diagnostics. |
+| `ablation_a4_ple_pre_norm` | PLE context pre-normalization | 1337 | 2,999,910,400 | 2,999,910,400 · zero logged replays | 2.016137525 | [2.9980889037251472](../evaluate/output/ablation_a4_ple_pre_norm_validation.json) | Completed · exact logged exposure | Compare RMS against a matched control. |
 
 Two additional records belong in the attempt history. The first square-root launch has no logged update and unknown duration. See the [cooldown ledger](PROPOSAL-cosine-sqrt.md#experiment-ledger). The prior proposal reports a completed SwiGLU pilot, with raw artifacts **Missing locally**. See the [FFN ledger](PROPOSAL_SWIGLU.md#experiment-ledger).
 
@@ -160,9 +158,51 @@ For planned rows, consumed tokens, measured GPU-hours, CE, peak VRAM, throughput
 | `pilot_1500_horizon_lr_adamw_x4` | AdamW-only pilot, peaks 0.0024 / 0.0008 | 1337 | 245,760,000 | Planned / Not yet run. Advance only on stable lower CE than the pilot control. |
 | `local window 512 (historical run name missing)` | Attention window setup in Git | Missing locally | Planned budget missing locally | Execution evidence Missing locally. Recover a run record if one exists. |
 
+### Recovered run provenance
+
+The four full ablations were recovered from local `runs/` directories also represented in `ablation_runs.7z`. The active Modal volume lists A4 and its full prepared corpus. Each trainer JSONL records one start at step 0 with `resume=null`, zero inherited targets, and completion at step 18,310. Each used seed 1337, `/vol/data/ultrafineweb_3b`, the verified Modal manifest fingerprint above, 163,840 targets per update, ReLU² with `d_ff=3072`, global RoPE fraction 0.0, and linear decay. A1–A3 omit the `ple_pre_norm` field. Their logged model configs and launch text give the KV-head and static scaling settings. A4 explicitly enabled pre-normalization. Exact outer commands, launch revisions and diffs are **Missing**.
+
+| Run | Peak LR AdamW / Muon | KV heads / PLE static scale / pre-norm | Trainable / Muon / AdamW |
+|---|---|---|---|
+| `ablation_a1_muon_2x` | 0.0006 / 0.0016 | 2 / `none` / field absent | 146,496,016 / 87,736,320 / 58,759,696 |
+| `ablation_a2_ple_scale_ple_dim` | 0.0006 / 0.0008 | 2 / `ple_dim` / field absent | 146,496,016 / 87,736,320 / 58,759,696 |
+| `ablation_a3_mha_kv8` | 0.0006 / 0.0008 | 8 / `none` / field absent | 155,343,376 / 96,583,680 / 58,759,696 |
+| `ablation_a4_ple_pre_norm` | 0.0006 / 0.0008 | 2 / `none` / `true` | 146,496,016 / 87,736,320 / 58,759,696 |
+
+All four `env.txt` files report NVIDIA H100 80GB HBM3, NVIDIA-SMI/KMD 620.70.06, CUDA UMD 13.5, PyTorch 2.8.0+cu128 with CUDA 12.8, and FlashAttention 2.8.3.post1. The elapsed seconds span trainer `start` to `complete`. Training windows ending at steps 12,810 and 18,310 give the two throughput observations. Peak allocated GiB comes from the console log at its recorded precision. The JSONLs contain 1,832 training records per run and show zero non-finite loss or gradient-norm records. The clip column counts logged pre-clip norms above 1.0, including warmup, from the periodic samples. The four logs contain no recorded OOM or training error. GPU UUID, reserved VRAM and billable or container wall time are **Missing**.
+
+| Run | Trainer seconds | Peak allocated GiB | Step 12,810 targets/s | Final-window targets/s | Max logged grad norm after step 10 | Logged norms > 1.0 |
+|---|---:|---:|---:|---:|---:|---:|
+| `ablation_a1_muon_2x` | 7121.4576923 | 19.29 | 486224.25719000434 | 434767.50250018126 | 0.8424443006515503 | 1 |
+| `ablation_a2_ple_scale_ple_dim` | 7862.7601173 | 19.29 | 474288.5599592228 | 425758.7330638867 | 0.9710984230041504 | 2 |
+| `ablation_a3_mha_kv8` | 7471.6703008 | 21.00 | 442907.95309388865 | 389704.9881695638 | 0.9894446730613708 | 2 |
+| `ablation_a4_ple_pre_norm` | 7258.0950916 | 19.30 | 470090.97906217474 | 418375.07988101227 | 3.640369176864624 | 5 |
+
+The trainer curve values below use frozen full-vocabulary CE. Step 12,750 is the last scheduled validation before the step-12,817 cooldown boundary. The AdamW-only row comes from the tracked pre-recovery comparison at `8d656ee229aae53c47d4ac9f38c2513b16fbf9fe`. Its sample-window metrics, environment, seed, fingerprint, resume count and actual exposures remain **Missing**. [Merged comparison CSV](../evaluate/output/comparison.csv) · [Validation curves](../evaluate/output/comparison.png)
+
+| Run | Step 250 | Step 1,000 | Step 12,750 | Step 18,310 |
+|---|---:|---:|---:|---:|
+| `horizon_lr_adamw_x4` | 5.0601334273815155 | 3.8044257909059525 | 3.1691054552793503 | 2.9891551434993744 |
+| `ablation_a1_muon_2x` | 5.1128807961940765 | 3.8074970841407776 | 3.2138168439269066 | 3.0029511526226997 |
+| `ablation_a2_ple_scale_ple_dim` | 5.403603553771973 | 3.8622013479471207 | 3.1808014810085297 | 2.9993264749646187 |
+| `ablation_a3_mha_kv8` | 5.459368899464607 | 3.8510482609272003 | 3.164867088198662 | 2.9841707572340965 |
+| `ablation_a4_ple_pre_norm` | 5.039626374840736 | 3.811313159763813 | 3.1763180568814278 | 2.9980889037251472 |
+
+| Run | Final checkpoint SHA256 | Verification |
+|---|---|---|
+| `horizon_lr_adamw_x4` | `c223849c0d1862b7b9d4e6b0ba1e15b64e1a4482c8c1ba0d9141497bed6ab793` | Evaluator record |
+| `ablation_a1_muon_2x` | `79aaaf4d0718242bedf0da5ae792ff3ca650e45a0afdcddacad02ef432eda73d` | Local bytes match evaluator record |
+| `ablation_a2_ple_scale_ple_dim` | `cd78cd950536356e6bd4b0a770f175416d4b7be9fca7a36ea968ea0db8200db9` | Local bytes match evaluator record |
+| `pilot_200_a3_mha_kv8` | `102aba193fc467775bb3eef6eabd229184528a7b611b172b9ebb3b3588b37e8b` | Evaluator record |
+| `ablation_a3_mha_kv8` | `fba59f92b2b7253afd2bcf75457b4c601aba77eef56b52713e62800279fc7563` | Local bytes match evaluator record |
+| `pilot_200_a4_ple_pre_norm` | `f2289b2150550c8eb74d0ad53f9bb3dc075341295f8050564e26706b8bcfd24d` | Evaluator record |
+| `ablation_a4_ple_pre_norm` | `60e00ccc0c44de0cb8778d39d8ca55631fc008dcfe3bd0b081435bbde0c78572` | Local bytes match evaluator record |
+
+The recovered standalone reports use CUDA BF16, FlashAttention and Liger with batch size 20, while the three earlier Horizon standalone reports use batch size 1. A3 and A4's 200-step pilots have standalone CE and position-bucket records. Their raw training config, exposure history, run-level diagnostics and environment are **Missing**. The A4 full run logged layer RMS at step 250 and final, with initial evaluation disabled. See `PROPOSAL_PLE_PRE_NORM.md` for the layer RMS summaries.
+
 ## Zero-shot comparison
 
-Scores are percentages rounded to three decimals. Full source JSONs retain both raw and normalized accuracy, example counts and standard errors. The required headline metric is named in each column. Each linked JSON reports the full suite without an example limit. Pilot-only records have no standalone benchmarks in the local evidence.
+Scores are percentages rounded to three decimals. Full source JSONs retain both raw and normalized accuracy, example counts and standard errors. The required headline metric is named in each column. Each linked JSON reports the full suite without an example limit. The bounded 200-step pilots have no standalone benchmarks in the local evidence.
 
 | Run | HellaSwag acc_norm | PIQA acc | ARC-Easy acc | ARC-Challenge acc_norm |
 |---|---:|---:|---:|---:|

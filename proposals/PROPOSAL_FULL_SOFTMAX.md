@@ -5,47 +5,63 @@
 - **Research question** — Does training against all 32,768 vocabulary classes from the first update lower frozen CE at exactly 2,999,910,400 next-token targets?
 - **Hypothesis and mechanism** — The full denominator gives each update gradients against every alternative. The `pr360` control uses restricted candidate sets before cooldown and switches to full vocabulary at cooldown. Changing `--sampled-softmax` to `off` tests whether the earlier exact gradients improve final generalization. Both runs use the same MuonAdamW optimizer and ordinary next-token labels.
 - **Metric and falsification** — Use frozen CE from `scripts/evaluate_loss.py` under the [common protocol](PROPOSAL.md#team-and-common-protocol). For this retrospective audit, a candidate-minus-control difference ≤ −0.010 nats is practically favorable, ≥ +0.010 is a deterioration, and values between those bounds are inconclusive. The historical target is reported separately.
-- **Control and treatment** — `track_a_control` uses `pr360` with `--full-softmax-at-decay`. `track_a_full_softmax` uses `off` for all updates. Both logs record the same seed, data fingerprint, context, batch geometry, linear WSD, optimizer peaks, BF16, FlashAttention, Liger, activation checkpointing and 2,048-token CE chunks. The recorded `full_softmax_at_decay=true` is inert for `off`. Exact hardware and launch revisions are missing locally.
+- **Control and treatment** — The downloaded H100 `baseline` uses PR360 before cooldown. `full_softmax` uses all vocabulary classes for every update. Both log the same H100 class, seed, corpus fingerprint, linear WSD, optimizer peaks, batch geometry, BF16, FlashAttention and Liger with 2,048-token CE chunks. Both have activation checkpointing off. The older `track_a_control` and `track_a_full_softmax` used activation checkpointing and are distinct runs.
 - **Parameters / expected VRAM** — 146,496,016 total, trainable and deployed, with zero auxiliary parameters. Active parameter use follows the same dense decoder and PLE lookup. The training head scores more classes before cooldown. No quantitative VRAM prediction was recorded. The ledger reports logged allocated peaks.
 - **Start / data / budget** — Random weights, seed 1337, zero inherited targets. Shared `data/ultrafineweb_3b`, full-budget curriculum, validation grid and frozen hashes are in the [master proposal](PROPOSAL.md#data-provenance). No deliberate re-exposure or resume appears in either run.
-- **GPU allocation and cost** — One CUDA device per run is the intended setup. GPU model, UUID, approved allocation, preprocessing cost, and billed hours are missing locally. The ledger gives the recorded training interval in hours.
-- **Pilot, correctness and ablation** — No separate bounded full-softmax pilot is documented locally. Check shifted targets and verify exact CE/gradients against dense logits on a tiny batch, then confirm full-vocabulary candidate counts for every candidate update. The current [validation tests](../tests/test_evaluate_loss.py) passed. The training-specific gradient equivalence check for the fused Liger path and a separate transition-point ablation remain pending. The recorded `candidate_min=candidate_max=32768` throughout the candidate is an objective-path check.
+- **GPU allocation and cost** — The downloaded pair each ran on one NVIDIA H100 80GB HBM3. GPU UUIDs, course acceptance, preprocessing and total billed hours are open. The ledger reports observed trainer intervals.
+- **Pilot, correctness and ablation** — The candidate's logged updates show the full 32,768 classes. The [frozen evaluator tests](../tests/test_evaluate_loss.py) passed. A training-specific fused-Liger shifted-target CE/gradient equivalence check remains open for any claim about that path. The exploratory result uses existing full runs.
 - **Stopping and saving** — Stop at update 18,310 and save `final_l3_mix.pt`. Preserve any nonfinite-loss or OOM attempt in the ledger. The two local finals completed.
-- **Final evaluation and held-out plan** — Both hashed finals have frozen CE and unlimited zero-shot suites. See the [loading and evaluation commands](PROPOSAL.md#final-artifacts-and-reproduction). Any instructor-held-out score remains pending.
+- **Final evaluation and held-out plan** — Both H100 finals have batch-20 frozen CE, position buckets and unlimited zero-shot suites. Instructor-held-out evaluation awaits the split.
 - **References and code** — Objective dispatch in [train.py](../train.py), restricted candidates in [sampled_softmax.py](../sampled_softmax.py), and the full-softmax switch from Git revision `d7aa0e448eadf75abf858b1a42daffd0983acc52`. Exact run checkouts and diffs are missing locally.
-- **Risks and decision** — The candidate improved early frozen checkpoints in the [curve](../evaluate/output/comparison.csv) but finished at **3.0122066661715508** versus **3.0099547803401947** for the control (Δ **+0.002252** nats, rounded). This is a numerically worse, inconclusive single-seed result. Keep the treatment in the exploratory report and retain `pr360` as the baseline recipe. Training loss series require separate scales by objective.
-
-## Training commands
-
-The original shell invocation and interpreter path are **Missing locally**. The following worker commands reproduce the effective settings from the two `start.args` records. Select only the allocated device, validate the prepared corpus first and use fresh output directories for any rerun. The historical launcher source is available in Git. Today's `scripts/train.sh` omits historical activation checkpointing and the inert `--full-softmax-at-decay` flag for `off`, so the direct commands preserve those details.
-
-```bash
-python train.py --data-dir data/ultrafineweb_3b --validate-data-only
-
-run_full_softmax_comparison() {
-  python -u train.py --data-dir data/ultrafineweb_3b --out-dir "runs/$1" \
-    --stage1-tokens 2100000000 --decay-tokens 900000000 --mix-start-tokens 1500000000 \
-    --micro-batch 20 --grad-accum 4 --seq-len 2048 --local-window 256 \
-    --lr 6e-4 --muon-lr 8e-4 --warmup-tokens 10000000 --decay-shape linear \
-    --attn flash --loss-backend liger --dtype bf16 --grad-checkpointing --ce-chunk-size 2048 \
-    --sampled-softmax "$2" --full-softmax-at-decay --compile --compile-mode max-autotune-no-cudagraphs \
-    --log-interval 10 --eval-interval 250 --eval-sequences 128 --save-interval 1000 --seed 1337
-}
-# Recorded configurations, using the original run names for identification.
-run_full_softmax_comparison track_a_control pr360
-run_full_softmax_comparison track_a_full_softmax off
-```
+- **Risks and decision** — Full softmax produced a small numerical gain in the H100 pair and a small numerical deterioration in the older pair. Both effects are inconclusive under ±0.010 nats. Preserve the negative screen and use PR360 in the reference recipe. Plot training objectives separately by candidate count.
 
 ## Experiment ledger
 
-Exact historical launch strings, run revision/diffs and prepared corpus metadata file hashes are **Missing locally** for recorded runs unless stated. Extracted run directories are **Missing locally** (`runs/track_a_control.7z` and `runs/track_a_full_softmax.7z` are archived locally and contain `metrics.jsonl`, `train.log`, `final_l3_mix.pt`, `stage1_end.pt`, `mix_start.pt`, `latest.pt`, `prepare.log`, `status`, `job.lock`, and a teammate's Modal volume also holds final checkpoint files for both arms). Logs preserve the effective arguments, corpus fingerprint (`4fe744660bcb81e8f1f73cfd9bb08df1dd7bcd91b21e72e599bd6847177ffc30`), and preparation confirmations (extracted in the `8a079d4` audit). [Data hashes and schedule](PROPOSAL.md#data-provenance) · [Timing boundaries](PROPOSAL.md#team-and-common-protocol). Peak is the largest logged allocated value in GiB. Throughput is measured in targets/s over the final logged training window. End-to-end throughput remains unreported. GPU-hours are derived from trainer timestamps. Both preparations logged successful verification of the prepared frozen tokenizer and validation. The raw training log has 1,832 observations in each arm. The full-softmax run logs all candidate counts as 32,768.
+All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [training-data fingerprint](PROPOSAL.md#data-provenance). The checkpoints for these rows are at update `18,310` and represent trajectories of `2,999,910,400` targets. The exposure and GPU-hour columns cover the observed trainer segments. Timing ends at completion or the last logged event of an interrupted segment. Checkpoint hashes and original run paths are in the [artifact index](PROPOSAL.md#checkpoint-and-run-index).
 
-| Run | Change | Seed | Checkpoint targets | Actual exposures | GPU / logged GPU-hours | Peak GiB / final targets/s | Frozen CE | Status and next decision |
-|---|---|---:|---:|---|---|---|---:|---|
-| [track_a_control](../runs/track_a_control.7z) | PR360 before cooldown, full vocabulary during cooldown | 1337 | 2,999,910,400 | 2,999,910,400 | Missing locally / 11.80186 | 4.49 / 67441.70 | [3.0099547803401947](../evaluate/output/track_a_control_validation_check.json) | risultato inconclusivo · control. Use for full-softmax comparison. |
-| [track_a_full_softmax](../runs/track_a_full_softmax.7z) | Full vocabulary for all training updates | 1337 | 2,999,910,400 | 2,999,910,400 | Missing locally / 13.17781 | 4.47 / 67474.79 | [3.0122066661715508](../evaluate/output/track_a_full_softmax_validation_check.json) | risultato inconclusivo · numerical deterioration. Retain as negative exploration. |
+| Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [baseline](../runs/baseline/metrics.jsonl) · ReLU² / NoPE / PR360 / linear control | [3.007856965](../runs/baseline/validation_check.json) (20) | 20.243970 | 2,999,910,400 | 2.01642 | 19.30 | 422,537 |
+| [full_softmax](../runs/full_softmax/metrics.jsonl) · Full softmax throughout | [3.005384572](../runs/full_softmax/validation_check.json) (20) | 20.193981 | 2,999,910,400 | 2.08300 | 19.29 | 429,976 |
 
-| Run | Recorded corpus path | Initialization / interruption / resume | Final checkpoint SHA256 | Zero-shot evidence |
-|---|---|---|---|---|
-| `track_a_control` | `data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `0794d5fc791c285993d9a6be51b1399bda85adcbc4a977d42de46c0647afd2dc` | [Four tasks](../evaluate/output/track_a_control_evaluation.json) |
-| `track_a_full_softmax` | `data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `0ee363890537855f751a89b8e1217e4b8f755d9ae28f998f0d100f41b6ad79e6` | [Four tasks](../evaluate/output/track_a_full_softmax_evaluation.json) |
+The full-vocabulary treatment logs all **32,768** candidates throughout. It was below the PR360 arm at **68 of 74** checks. The large early gap (**3.615719 vs 3.689929** at step 1,500) narrowed around the cooldown transition, and final CE is **−0.002472** nats lower. The measured improvement is below the practical threshold. The benchmark average was **43.949% vs 44.192%**, so retain PR360 as the reference recipe.
+
+### Validation curves
+
+These values come from the trainer at microbatch 20. The cooldown boundary is step `12,817` at `2,099,937,280` targets. [Comparison CSV](../evaluate/output/comparison.csv) · [Full curves and cooldown zoom](../evaluate/output/comparison.png)
+
+| Run | Points | 1,500 | 12,750 | 13,000 | 18,250 | 18,310 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `baseline` | 74 | 3.689929 | 3.188957 | 3.156509 | 3.008138 | 3.007857 |
+| `full_softmax` | 74 | 3.615719 | 3.163500 | 3.157952 | 3.005535 | 3.005385 |
+
+### Position-bucket CE
+
+| Run | 0–255 | 256–511 | 512–1023 | 1024–2047 | 256–2047 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [baseline](../runs/baseline/position_bucket_ce.json) | 3.216363 | 3.017374 | 2.977498 | 2.968530 | 2.978070 |
+| [full_softmax](../runs/full_softmax/position_bucket_ce.json) | 3.214317 | 3.012896 | 2.974198 | 2.966867 | 2.975537 |
+
+### Zero-shot benchmarks
+
+Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Easy `acc`, and ARC-Challenge `acc_norm`. Every linked JSON covers the unlimited four-task suite with zero truncated requests and records task revisions, sample counts, and standard errors.
+
+| Run | HellaSwag `acc` / `acc_norm` | PIQA `acc` / `acc_norm` | ARC-Easy `acc` / `acc_norm` | ARC-Challenge `acc` / `acc_norm` | Avg4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [baseline](../runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
+| [full_softmax](../runs/full_softmax/evaluation.json) | 29.765 / 33.001 | 63.874 / 63.275 | 53.493 / 46.801 | 22.355 / 25.427 | 43.949 |
+
+### Historical pair and remaining work
+
+The older activation-checkpointed pair, `track_a_control` and `track_a_full_softmax`, logged **11.80186** and **13.17781** trainer GPU-hours and frozen CE **3.0099547803401947** and **3.0122066661715508** (Δ **+0.002252**). Their files were previously held in separate teammate archives and the standalone CE/benchmarks survive in Git `cf07bb1^`. Exact hardware for the older pair remains unconfirmed.
+
+Drop the standalone bounded pilot and transition-point ablation from the current plan. Keep the tiny fused-Liger gradient check conditional on reporting training-objective equivalence or selecting this change as the main modification. [Remaining evidence and decisions](../MISSING_DATA.md)
+
+## Reproduction
+
+The exact original outer commands are open. The [launcher](../modal_run.py) exposes the objectives used by the downloaded pair. These examples use fresh output directories.
+
+```bash
+modal run --detach modal_run.py --action train --gpu H100 --run-name reproduce_pr360 --sampled-softmax pr360 --seed 1337
+modal run --detach modal_run.py --action train --gpu H100 --run-name reproduce_full_softmax --sampled-softmax off --seed 1337
+```

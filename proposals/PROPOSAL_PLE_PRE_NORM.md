@@ -11,49 +11,49 @@
 - **GPU allocation and cost** — `ablation_a4_ple_pre_norm` ran on **NVIDIA H100 80GB HBM3** (`env.txt`: driver `620.70.06`, CUDA UMD `13.5`, PyTorch `2.8.0+cu128`, CUDA `12.8`, FlashAttention `2.8.3.post1`) for **7,258.0951 s** (**2.01614** logged trainer GPU-hours). The pilot recorded the same hardware and software versions and ran for **1,637.0612 s (0.45474 GPU-h)** from trainer start to completion. GPU UUID, approved course allocation, billed USD, and evaluation costs remain missing.
 - **Pilot, correctness and ablation** — Mandatory 200-step engineering pilot `pilot_200_a4_ple_pre_norm` completed and reached standalone frozen CE **5.217235580086708** (below the `5.6` gate, with trainer CE `12.144058048725128` at step 0 and `5.217243820428848` at step 200). CPU unit tests [test_ple_pre_norm.py](../tests/test_ple_pre_norm.py) cover legacy `out_norm` parity, exact `146,496,016` params (`x_norm` routed to AdamW `wd=0.0` not Muon), `>100×` step-0 variance reduction and scale-invariant `gate` RMS under `20×` input scaling, causality + non-zero step-0 gradients, eager `ple_diagnostics` preservation, `--ple-pre-norm` CLI/resume guard, and `modal_run.py` wiring. These tests passed in the full WSL CPU suite at `63681d4`.
 - **Stopping and saving** — Stop at 200 updates (`pilot_200_a4_ple_pre_norm`) or 18,310 updates (`ablation_a4_ple_pre_norm`) and save `final_l3_mix.pt`. Preserve all interrupted/failed attempts and log any replay if resumed.
-- **Final evaluation and held-out plan** — Standalone frozen CE (`--batch-size 20`, CUDA BF16, FlashAttention, Liger), position-bucket CE, and unlimited four-task zero-shot benchmarks (`limit=null`, `truncated_requests=0`) are archived in `evaluate/output/` for `ablation_a4_ple_pre_norm`, alongside frozen CE and position buckets for `pilot_200_a4_ple_pre_norm`. The Horizon control has matching batch-20 [standalone CE](../evaluate/recheck/horizon_lr_control_bs20_validation.json) and [position buckets](../evaluate/recheck/horizon_lr_control_bs20_position.json). Instructor-held-out evaluation is pending.
+- **Final evaluation and held-out plan** — The full run has local batch-20 frozen CE, position-bucket CE, and unlimited benchmarks. The batch-20 Horizon control recheck is recoverable from Git history and agrees with the trainer endpoint. Its downloaded standalone JSON uses batch 1. See the [control recheck](PROPOSAL.md#standalone-horizon-control-recheck). The pilot's CE and position-bucket JSONs are in Git `cf07bb1^`. Instructor-held-out evaluation awaits the split.
 - **Primary code revisions** — `PLEInjection` pre-norm, `ple_diagnostics`, `tests/test_ple_pre_norm.py`, and evaluation JSONs landed in Git `8d656ee229aae53c47d4ac9f38c2513b16fbf9fe`. Exact deployed training commit/dirty diff and Modal image ID are **Missing locally**.
-- **Risks and decision** — `ablation_a4_ple_pre_norm` achieved frozen CE **2.9980889037251472** (PPL **20.047188184133244**) with **zero logged replays** on H100 (`2.01614` h, `19.30 GiB`, max grad norm after step 10 = `3.6404`, `5` logged norms > 1.0 including warmup, 0 non-finite records), **−0.010050** nats below `horizon_lr_control` (`3.008138969540596`) at **exact zero parameter delta**, clearing the `≤ −0.010` support threshold (position gains strongest at `0–255`: −0.017711 and `256–511`: −0.021226; HellaSwag `acc_norm=33.509%`, highest across all 17 full runs, though `Avg4=43.826%` vs `44.485%` control). Status: `miglioramento · preliminary`. The matched result clears the threshold by `0.000050066` nats on this single seed.
-
-## Training and evaluation commands
-
-Exact historic outer launch stdout/shell logs are **Missing locally**. The commands below match [modal_run.py](../modal_run.py) and [EXPERIMENTS_IMPLEMENTATION_INSTRUCTIONS.md](../EXPERIMENTS_IMPLEMENTATION_INSTRUCTIONS.md) at revision `8d656ee`:
-
-```bash
-# Modal H100 (intended/documented workflow)
-modal run modal_run.py --action prepare --pilot
-modal run --detach modal_run.py --action train --gpu H100 --pilot \
-  --run-name pilot_200_a4_ple_pre_norm --ple-pre-norm --seed 1337
-modal run --detach modal_run.py --action eval --gpu H100 \
-  --run-name pilot_200_a4_ple_pre_norm --no-run-benchmarks
-
-modal run modal_run.py --action prepare
-modal run --detach modal_run.py --action train --gpu H100 \
-  --run-name ablation_a4_ple_pre_norm --ple-pre-norm --seed 1337
-modal run --detach modal_run.py --action eval --gpu H100 \
-  --run-name ablation_a4_ple_pre_norm
-
-# Equivalent local RTX 3090 / Linux worker invocation
-python train.py --data-dir data/ultrafineweb_3b --validate-data-only
-GPU_ID="${GPU_ID:?Set assigned GPU}" OUT_DIR=runs/confirm_a4_ple_pre_norm \
-  bash scripts/train.sh --ple-pre-norm --seed 1337
-```
+- **Risks and decision** — Pre-norm is a preliminary iso-parameter improvement on frozen CE. The practical margin is small, and benchmark performance moves in the opposite direction. The logged gate and output RMS help interpret the change. They do not measure separate pre-norm, GELU, and weight-decay effects.
 
 ## Experiment ledger
 
-Raw `ablation_a4_ple_pre_norm` H100 logs, exact exposure count (`0` replays), `19.30 GiB` peak, `418,375.08` final tok/s, and verified checkpoint hash were recovered on `origin/main` (`d5d5b0d`); both the full and pilot run logs are available in local `runs/`.
+All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [training-data fingerprint](PROPOSAL.md#data-provenance). The checkpoints for these rows are at update `18,310` and represent trajectories of `2,999,910,400` targets. The exposure and GPU-hour columns cover the observed trainer segments. Timing ends at completion or the last logged event of an interrupted segment. Checkpoint hashes and original run paths are in the [artifact index](PROPOSAL.md#checkpoint-and-run-index).
 
-| Run | Change | Seed | Checkpoint targets | Actual exposures | GPU / logged GPU-hours | Peak GiB / final targets/s | Frozen CE (eval bs) | Status and next decision |
-|---|---|---:|---:|---|---|---|---:|---|
-| `horizon_lr_control` | Baseline post-`out_norm` (`--no-ple-pre-norm`) | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 1.91754 | 19.29 / 423242.00 | [3.008138969540596](../evaluate/recheck/horizon_lr_control_bs20_validation.json) (`bs=20`) | `risultato inconclusivo · control`. |
-| `pilot_200_a4_ple_pre_norm` | `--ple-pre-norm`, 200-step pilot (`146,496,016` params) | 1337 | 32,768,000 | 32,768,000 (no resumes) | H100 80GB HBM3 / 0.45474 | 19.29 / 421289.08 | [5.217235580086708](../evaluate/output/pilot_200_a4_ple_pre_norm_validation.json) (`bs=20`) | `miglioramento · engineering pilot`. Step-0 CE and layer diagnostics recovered. |
-| `ablation_a4_ple_pre_norm` | `--ple-pre-norm`, full 3B (`146,496,016` params) | 1337 | 2,999,910,400 | 2,999,910,400 (0 replays) | H100 80GB HBM3 / 2.01614 | 19.30 / 418375.08 | [2.9980889037251472](../evaluate/output/ablation_a4_ple_pre_norm_validation.json) (`bs=20`) | `miglioramento · preliminary`. Layer diagnostics recovered. |
+| Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [horizon_lr_control](../runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
+| [ablation_a4_ple_pre_norm](../runs/ablation_a4_ple_pre_norm/metrics.jsonl) · PLE pre-norm | [2.998088904](../runs/ablation_a4_ple_pre_norm/validation_check.json) (20) | 20.047188 | 2,999,910,400 | 2.01614 | 19.30 | 418,375 |
 
-| Run | Recorded corpus path | Initialization / interruption / resume | Final checkpoint SHA256 | Position buckets & Zero-shot evidence |
-|---|---|---|---|---|
-| `horizon_lr_control` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `743bb1e8f373120185ec2c61ab60e7eb501ee18ef1e14231f181fb9b01c153b1` | [Position at batch 20](../evaluate/recheck/horizon_lr_control_bs20_position.json) · [Four tasks](../evaluate/output/horizon_lr_control_benchmarks.json) |
-| `pilot_200_a4_ple_pre_norm` | `/vol/data/pilot_32m` | Scratch, one segment from step 0 to 200. Checkpoint SHA256 from the evaluator | `f2289b2150550c8eb74d0ad53f9bb3dc075341295f8050564e26706b8bcfd24d` | [Position](../evaluate/output/pilot_200_a4_ple_pre_norm_position.json) · Benchmarks skipped (`--no-run-benchmarks`) |
-| `ablation_a4_ple_pre_norm` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume (`step=0→18,310`). | `60e00ccc0c44de0cb8778d39d8ca55631fc008dcfe3bd0b081435bbde0c78572` | [Position](../evaluate/output/ablation_a4_ple_pre_norm_position.json) · [Four tasks](../evaluate/output/ablation_a4_ple_pre_norm_benchmarks.json) |
+Pre-norm was below the Horizon control at **all 74** scheduled checks and finishes **−0.010050** nats lower using the batch-20 control recheck. It clears the practical threshold by about **0.000050** nats. The 256–2047 bucket improves by **0.008956** nats and the benchmark average falls from **44.485% to 43.826%**.
+
+### Validation curves
+
+These values come from the trainer at microbatch 20. The cooldown boundary is step `12,817` at `2,099,937,280` targets. [Comparison CSV](../evaluate/output/comparison.csv) · [Full curves and cooldown zoom](../evaluate/output/comparison.png)
+
+| Run | Points | 1,500 | 12,750 | 13,000 | 18,250 | 18,310 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `horizon_lr_control` | 74 | 3.689730 | 3.188721 | 3.158484 | 3.008251 | 3.008139 |
+| `ablation_a4_ple_pre_norm` | 74 | 3.658528 | 3.176318 | 3.144392 | 2.998283 | 2.998089 |
+
+### Position-bucket CE
+
+| Run | 0–255 | 256–511 | 512–1023 | 1024–2047 | 256–2047 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [horizon_lr_control](../runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
+| [ablation_a4_ple_pre_norm](../runs/ablation_a4_ple_pre_norm/position_bucket_ce.json) | 3.201749 | 2.995294 | 2.969123 | 2.962355 | 2.968995 |
+
+### Zero-shot benchmarks
+
+Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Easy `acc`, and ARC-Challenge `acc_norm`. Every linked JSON covers the unlimited four-task suite with zero truncated requests and records task revisions, sample counts, and standard errors.
+
+| Run | HellaSwag `acc` / `acc_norm` | PIQA `acc` / `acc_norm` | ARC-Easy `acc` / `acc_norm` | ARC-Challenge `acc` / `acc_norm` | Avg4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [horizon_lr_control](../runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
+| [ablation_a4_ple_pre_norm](../runs/ablation_a4_ple_pre_norm/evaluation.json) | 29.835 / 33.509 | 63.003 / 63.493 | 53.451 / 45.833 | 21.843 / 25.341 | 43.826 |
+
+### Historical pilot and mechanism diagnostics
+
+`pilot_200_a4_ple_pre_norm` logged 32,768,000 targets from scratch, CE **5.217235580086708** at batch 20, **19.29 GiB** peak allocated, and **0.45474** trainer GPU-hours. Its archived evaluator reports final SHA256 `f2289b2150550c8eb74d0ad53f9bb3dc075341295f8050564e26706b8bcfd24d`. Both its start and end diagnostics are historical evidence. The full-run `metrics.jsonl` contains per-layer RMS for all 74 validation points.
 
 ### Per-layer RMS from validation logs
 
@@ -105,7 +105,28 @@ The tables use the `ple_gate_rms_by_layer` and `ple_out_proj_rms_by_layer` array
 | 17 | 0.562532 | 2.611963 | 0.025208 | 0.061089 |
 | 18 | 0.599936 | 2.405412 | 0.025144 | 0.064113 |
 
-### Position-bucket CE & Zero-shot summary (`ablation_a4_ple_pre_norm` vs `horizon_lr_control`)
+Skip new pilot scoring and hold the single-seed conclusion pending common submission evidence. [Remaining evidence and decisions](../MISSING_DATA.md)
 
-- **Position buckets (`262,144` targets)**: `0–255`: **3.201749** (Δ `−0.017711`), `256–511`: **2.995294** (Δ `−0.021226`), `512–1023`: **2.969123** (Δ `−0.010206`), `1024–2047`: **2.962355** (Δ `−0.005263`), `256–2047_agg`: **2.968995** (Δ `−0.008956`).
-- **Zero-shot (no limit, `truncated_requests=0`)**: HellaSwag `acc_norm=33.509% ± 0.47%` (`acc=29.835%`), PIQA `acc=63.003% ± 1.13%` (`acc_norm=63.493%`), ARC-Easy `acc=53.451% ± 1.02%` (`acc_norm=45.833%`), ARC-Challenge `acc_norm=25.341% ± 1.27%` (`acc=21.843%`), `Avg4=43.826%` (vs `44.485%` control).
+## Training and evaluation commands
+
+Exact historic outer launch stdout/shell logs are **Missing locally**. The commands below match [modal_run.py](../modal_run.py) and [EXPERIMENTS_IMPLEMENTATION_INSTRUCTIONS.md](../EXPERIMENTS_IMPLEMENTATION_INSTRUCTIONS.md) at revision `8d656ee`:
+
+```bash
+# Modal H100 (intended/documented workflow)
+modal run modal_run.py --action prepare --pilot
+modal run --detach modal_run.py --action train --gpu H100 --pilot \
+  --run-name pilot_200_a4_ple_pre_norm --ple-pre-norm --seed 1337
+modal run --detach modal_run.py --action eval --gpu H100 \
+  --run-name pilot_200_a4_ple_pre_norm --no-run-benchmarks
+
+modal run modal_run.py --action prepare
+modal run --detach modal_run.py --action train --gpu H100 \
+  --run-name ablation_a4_ple_pre_norm --ple-pre-norm --seed 1337
+modal run --detach modal_run.py --action eval --gpu H100 \
+  --run-name ablation_a4_ple_pre_norm
+
+# Equivalent local RTX 3090 / Linux worker invocation
+python train.py --data-dir data/ultrafineweb_3b --validate-data-only
+GPU_ID="${GPU_ID:?Set assigned GPU}" OUT_DIR=runs/confirm_a4_ple_pre_norm \
+  bash scripts/train.sh --ple-pre-norm
+```

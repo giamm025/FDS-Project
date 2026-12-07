@@ -11,56 +11,67 @@
 - **GPU allocation and cost** — One `NVIDIA H100 80GB HBM3` per run (`2.15570` logged GPU-hours = `7,760.52` s for `track_a_swiglu_d2048_h100`, vs `1.91754` h for `horizon_lr_control` and `2.41558` h for `track_a_ple_scale_none`). Process-level / Modal Dec billing USD, peak reserved VRAM, and prep/eval costs remain pending.
 - **Pilot, correctness and ablation** — [SwiGLU tests](../tests/test_swiglu.py) passed, covering iso-parameter and optimizer-group counts, gate equations, causal forward behavior, gradients, accumulation, and resume guards. `ReGLU²` width 2,048 (`track_a_reglu2_d2048`) holds gating and FFN geometry fixed while changing its activation and was deferred after screening.
 - **Stopping and saving** — Save checkpoints at the planned `2,999,910,400`-token budget (`step 18,310`). Preserve all failed attempts and stop an unstable run on nonfinite loss or persistent failures.
-- **Final evaluation and held-out plan** — All three H100 checkpoints (`horizon_lr_control`, `track_a_ple_scale_none`, and `track_a_swiglu_d2048_h100`) have reloaded full-vocabulary frozen CE, position-bucket CE, and unlimited 4-task zero-shot benchmark JSONs. `track_a_swiglu_d2048_h100` was evaluated on Modal H100 (call `fc-01M9803BQ1EW7SPAGHJ87512N3`; `bs=20` for CE and position buckets, `bs=8` for zero-shot) and mirrored into `evaluate/output/`. Use the [common commands](PROPOSAL.md#final-artifacts-and-reproduction) and retain task metrics and standard errors. Instructor-held-out evaluation is pending.
+- **Final evaluation and held-out plan** — The downloaded `swiglu_d2048` is the completed H100 run `track_a_swiglu_d2048_h100`. Its local batch-20 validation and position-bucket JSONs and unlimited four-task benchmark are complete. The original evaluation call was `fc-01M9803BQ1EW7SPAGHJ87512N3`. Instructor-held-out evaluation awaits the split.
 - **Primary code revisions** — Implementation origin `0ed31c09bcbdfe223080b53f4a764d11034ff7bf` and [model implementation](../model.py). `track_a_swiglu_d2048_h100` launched from Git `5d1cb69d35e072533f9653e0b7c4b210aa607ca0` with the local [modal_run.py](../modal_run.py) launcher update (`modal deploy modal_run.py`).
-- **Risks and decision** — On hardware-matched H100 (`track_a_swiglu_d2048_h100`), reloaded full-vocabulary frozen CE (`bs=20`, BF16/Flash/Liger) is **3.011842332780361** (`PPL 20.324810517950585`; `256-2047_agg` `2.981757`; unlimited zero-shot `Avg4 = 44.022%`): its CE deltas vs H100 `horizon_lr_control` (`3.0081390477716923`, `Avg4 = 44.485%`) and `track_a_ple_scale_none` (`3.009510323405266`, `Avg4 = 44.414%`) are **+0.003703** and **+0.002332** nats respectively. On matched H100 hardware, SwiGLU fails to beat ReLU² on both frozen CE and zero-shot `Avg4` (`risultato inconclusivo` / slight numerical deterioration within ±0.010). Keep ReLU² and defer ReGLU².
+- **Risks and decision** — SwiGLU is slightly worse than the H100 ReLU² controls on both final CE and benchmark average. Its CE differences are inside the inconclusive range. Keep ReLU² and remove ReGLU² from the current plan.
+
+## Experiment ledger
+
+All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [training-data fingerprint](PROPOSAL.md#data-provenance). The checkpoints for these rows are at update `18,310` and represent trajectories of `2,999,910,400` targets. The exposure and GPU-hour columns cover the observed trainer segments. Timing ends at completion or the last logged event of an interrupted segment. Checkpoint hashes and original run paths are in the [artifact index](PROPOSAL.md#checkpoint-and-run-index).
+
+| Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [baseline](../runs/baseline/metrics.jsonl) · ReLU² / NoPE / PR360 / linear control | [3.007856965](../runs/baseline/validation_check.json) (20) | 20.243970 | 2,999,910,400 | 2.01642 | 19.30 | 422,537 |
+| [horizon_lr_control](../runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
+| [ple_scale_none](../runs/ple_scale_none/metrics.jsonl) · Static PLE ×1 control | [3.009510323](../runs/ple_scale_none/validation_check.json) (20) | 20.277468 | 2,999,910,400 | 2.41558 | 19.29 | 418,651 |
+| [swiglu_d2048](../runs/swiglu_d2048/metrics.jsonl) · SwiGLU, width 2,048 | [3.011842333](../runs/swiglu_d2048/validation_check.json) (20) | 20.324811 | 2,999,910,400 | 2.15570 | 19.31 | 397,548 |
+
+SwiGLU finishes **+0.003985** nats above the downloaded H100 PR360 baseline, **+0.003703** above the Horizon batch-20 recheck and **+0.002332** above the PLE-scale control. The validation curves end close together. The SwiGLU benchmark average of **44.022%** is below all three controls. The results are inconclusive under ±0.010 nats and support keeping ReLU² as the reference.
+
+### Validation curves
+
+These values come from the trainer at microbatch 20. The cooldown boundary is step `12,817` at `2,099,937,280` targets. [Comparison CSV](../evaluate/output/comparison.csv) · [Full curves and cooldown zoom](../evaluate/output/comparison.png)
+
+| Run | Points | 1,500 | 12,750 | 13,000 | 18,250 | 18,310 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `baseline` | 74 | 3.689929 | 3.188957 | 3.156509 | 3.008138 | 3.007857 |
+| `horizon_lr_control` | 74 | 3.689730 | 3.188721 | 3.158484 | 3.008251 | 3.008139 |
+| `ple_scale_none` | 74 | 3.690084 | 3.191069 | 3.157749 | 3.009661 | 3.009510 |
+| `swiglu_d2048` | 74 | 3.685310 | 3.194648 | 3.160555 | 3.012095 | 3.011842 |
+
+### Position-bucket CE
+
+| Run | 0–255 | 256–511 | 512–1023 | 1024–2047 | 256–2047 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [baseline](../runs/baseline/position_bucket_ce.json) | 3.216363 | 3.017374 | 2.977498 | 2.968530 | 2.978070 |
+| [horizon_lr_control](../runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
+| [ple_scale_none](../runs/ple_scale_none/position_bucket_ce.json) | 3.220392 | 3.015897 | 2.978799 | 2.970549 | 2.979384 |
+| [swiglu_d2048](../runs/swiglu_d2048/position_bucket_ce.json) | 3.222441 | 3.014279 | 2.985603 | 2.971703 | 2.981757 |
+
+### Zero-shot benchmarks
+
+Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Easy `acc`, and ARC-Challenge `acc_norm`. Every linked JSON covers the unlimited four-task suite with zero truncated requests and records task revisions, sample counts, and standard errors.
+
+| Run | HellaSwag `acc` / `acc_norm` | PIQA `acc` / `acc_norm` | ARC-Easy `acc` / `acc_norm` | ARC-Challenge `acc` / `acc_norm` | Avg4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [baseline](../runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
+| [horizon_lr_control](../runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
+| [ple_scale_none](../runs/ple_scale_none/evaluation.json) | 29.367 / 33.240 | 63.928 / 62.840 | 54.377 / 46.633 | 21.587 / 26.109 | 44.414 |
+| [swiglu_d2048](../runs/swiglu_d2048/evaluation.json) | 29.715 / 32.762 | 64.363 / 63.874 | 53.451 / 45.875 | 23.038 / 25.512 | 44.022 |
+
+### Historical evidence and remaining work
+
+The initial H100 attempt (`ap-WIEQaUg1kDp5B36J59ZyUX`) stopped at step 30 with `RemoteError: Function call was cancelled by user or a failure`. Its partial volume directory was removed before the clean relaunch (`fc-01M963Y6FK0N28JK8RFPVX52QW`). Recover its runtime and cost from the original job records if possible.
+
+Historical L4 `track_a_swiglu_d2048` scored **3.0135404616594315** and logged **21.66157** trainer GPU-hours. L4 `pilot_swiglu` scored **5.715727001428604** in trainer validation and logged **0.44089** trainer GPU-hours. The L4 finals' evaluations and the H100 originals survive in Git `cf07bb1^`. Recover the L4 text logs for the ledger if needed. Skip the pilot standalone CE, ReGLU² arm, L4 matched repeat and any new H100 SwiGLU repeat. [Remaining evidence and decisions](../MISSING_DATA.md)
 
 ## Training commands
 
-Prepare the shared 3B corpus on CPU once before training, then run `track_a_swiglu_d2048_h100` on `NVIDIA H100`:
+Historical commands for the completed H100 run. Use a fresh run directory if reproducing it.
 
 ```bash
-modal run modal_run.py --action prepare
-
 # Hardware-matched H100 full-budget run (launched from 5d1cb69d35e072533f9653e0b7c4b210aa607ca0 + modal_run.py update; Modal call fc-01M963Y6FK0N28JK8RFPVX52QW):
 modal deploy modal_run.py
 python modal_run.py --action train --run-name track_a_swiglu_d2048_h100 --gpu H100 --ffn-type swiglu --d-ff 2048 --seed 1337
 python modal_run.py --action eval --run-name track_a_swiglu_d2048_h100 --gpu H100  # Modal call fc-01M9803BQ1EW7SPAGHJ87512N3
-
-# Deferred mechanism ablation (H100):
-modal run --detach modal_run.py --action train --gpu H100 --run-name track_a_reglu2_d2048 --ffn-type reglu2 --d-ff 2048 --seed 1337
 ```
-
-## Experiment ledger
-
-Local `runs/track_a_swiglu_d2048_h100/` contains [env.txt](../runs/track_a_swiglu_d2048_h100/env.txt), [metrics.jsonl](../runs/track_a_swiglu_d2048_h100/metrics.jsonl), [train.log](../runs/track_a_swiglu_d2048_h100/train.log), [eval.log](../runs/track_a_swiglu_d2048_h100/eval.log), `validation_check.json`, `position_bucket_ce.json`, `evaluation.json`, `final_l3_mix.pt`, `stage1_end.pt`, `mix_start.pt`, and `latest.pt`. Raw directories for `horizon_lr_control` and `track_a_ple_scale_none` are **Missing locally** (retained on teammates' Modal volumes/machines, with H100 logs audited at `8a079d4`). [Data hashes and schedule](PROPOSAL.md#data-provenance) · [Timing boundaries](PROPOSAL.md#team-and-common-protocol). Peak is the largest logged allocated value in GiB. Throughput is measured in targets/s over the final logged training window. End-to-end throughput remains unreported. GPU-hours are derived from trainer timestamps.
-
-| Run | Change | Seed | Checkpoint targets | Actual exposures | GPU / logged GPU-hours | Peak GiB / final targets/s | Frozen CE | Status and next decision |
-|---|---|---:|---:|---|---|---|---:|---|
-| `horizon_lr_control` | Matched H100 ReLU² control (`1×` AdamW / `1×` Muon) | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 1.91754 | 19.29 / 423242.00 | [3.0081390477716923](../evaluate/output/horizon_lr_control_validation.json) (`bs=1`) | `risultato inconclusivo · control`. Re-score at `bs=20`. |
-| `track_a_ple_scale_none` | H100 ReLU² PLE control (`none` scale) | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 2.41558 | 19.29 / 418650.60 | [3.009510323405266](../evaluate/output/track_a_ple_scale_none_validation_check.json) | `risultato inconclusivo · control`. Secondary H100 comparator. |
-| [track_a_swiglu_d2048_h100](../runs/track_a_swiglu_d2048_h100/metrics.jsonl) | SwiGLU FFN, width 2048 (H100 matched) | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 2.15570 | 19.31 / 397548.25 | [3.011842332780361](../evaluate/output/track_a_swiglu_d2048_h100_validation_check.json) (`bs=20`) | `risultato inconclusivo · numerical deterioration (+0.003703 vs horizon_lr_control)`. Keep ReLU². |
-
-| Run | Recorded corpus path | Initialization / interruption / resume | Final checkpoint SHA256 | Zero-shot evidence |
-|---|---|---|---|---|
-| `horizon_lr_control` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `743bb1e8f373120185ec2c61ab60e7eb501ee18ef1e14231f181fb9b01c153b1` | [Position](../evaluate/output/horizon_lr_control_position.json) · [Four tasks](../evaluate/output/horizon_lr_control_benchmarks.json) |
-| `track_a_ple_scale_none` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `f5c36abad36cb0d80077621b4fa1f757c19b524b2ed8833aafcdbffb07ed18e2` | [Four tasks](../evaluate/output/track_a_ple_scale_none_evaluation.json) |
-| `track_a_swiglu_d2048_h100` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume (Modal call `fc-01M963Y6FK0N28JK8RFPVX52QW`). | `d5734dd146cdd93209e0c4a8e01dd09e7a80dd4b93f0fe27041be4dbf5d34574` | [Position](../evaluate/output/track_a_swiglu_d2048_h100_position_bucket_ce.json) · [Four tasks](../evaluate/output/track_a_swiglu_d2048_h100_evaluation.json) |
-
-### Zero-shot benchmark summary (unlimited, `truncated_requests=0`)
-
-| Run | HellaSwag (`acc` / `acc_norm`) | PIQA (`acc` / `acc_norm`) | ARC-Easy (`acc` / `acc_norm`) | ARC-Challenge (`acc` / `acc_norm`) | Protocol `Avg4` |
-|---|---:|---:|---:|---:|---:|
-| [horizon_lr_control](../evaluate/output/horizon_lr_control_benchmarks.json) | 33.031% (`acc_norm`) | 64.255% (`acc`) | 54.461% (`acc`) | 26.195% (`acc_norm`) | **44.485%** |
-| [track_a_ple_scale_none](../evaluate/output/track_a_ple_scale_none_evaluation.json) | 33.240% (`acc_norm`) | 63.928% (`acc`) | 54.377% (`acc`) | 26.109% (`acc_norm`) | **44.414%** |
-| [track_a_swiglu_d2048_h100](../evaluate/output/track_a_swiglu_d2048_h100_evaluation.json) | 29.715% / **32.762%** (±0.468%) | **64.363%** (±1.117%) / 63.874% | **53.451%** (±1.024%) / 45.875% | 23.038% / **25.512%** (±1.274%) | **44.022%** |
-
-Additional failed attempt: the initial `track_a_swiglu_d2048_h100` H100 launch (`ap-WIEQaUg1kDp5B36J59ZyUX`) stopped at step `30/18,310` (`448,387` tok/s, `19.30 GiB`) with `RemoteError: Function call was cancelled by user or a failure` (`run fallita`); its partial volume directory was removed before the clean relaunch (`fc-01M963Y6FK0N28JK8RFPVX52QW`).
-
-### Planned or deferred runs
-
-For planned rows, consumed tokens, measured GPU-hours, CE, peak VRAM, throughput, and checkpoint SHA256 are **Not yet run**. Planned scratch runs start at zero inherited tokens and expect no restart.
-
-| Run | Configuration | Planned seed | Planned targets | Status and next decision |
-|---|---|---:|---|---|
-| `track_a_reglu2_d2048` | ReGLU² mechanism ablation (H100) | 1337 | 2,999,910,400 | Planned / Not yet run. Deferred after SwiGLU screening. |

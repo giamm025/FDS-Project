@@ -5,15 +5,57 @@
 - **Research question** — Does removing the 4:1 GQA bottleneck (`n_kv_heads=2` → `8`, full MHA) across all 18 layers lower frozen full-vocabulary CE at exactly 2,999,910,400 next-token targets while staying inside the ±10% parameter band?
 - **Hypothesis and mechanism** — Baseline MiniPLE ([model.py](../model.py)) uses 4:1 GQA (`n_heads=8`, `n_kv_heads=2`, `head_dim=64`), restricting every position's key/value width to `128` (`0.20 × d_model`). On the 6 global layers attending over 2,048 tokens, 4 query heads share each 64-dim K/V pair. Setting `--n-kv-heads 8` gives every query head an independent K/V head (`kv_width=512`), expands `qkv_proj` from `[768, 640]` to `[1536, 640]`, and merges Q/K/V slices in [muon.py](../muon.py) into one `54 × [512, 640]` Newton-Schulz bucket (reducing Muon buckets from 8 to 7). The trade-off is `+8,847,360` parameters (`+6.04%`, strictly within the `131,846,415–161,145,617` band) and higher K/V activation memory.
 - **Metric and falsification** — Full-vocabulary next-token CE on the frozen `128 × 2,048` validation set via `scripts/evaluate_loss.py` at 2,999,910,400 training targets. Candidate-minus-control ΔCE ≤ −0.010 nats relative to `horizon_lr_control` (`3.008138969540596`), paired with position-bucket gains across `512–1023` and `1024–2047` (`256–2047_agg` gain ≥ 0.010 nats), supports the hypothesis. ΔCE > −0.010 or failure to improve `512–2047` buckets counts against the `+6.04%` parameter addition.
-- **Control and treatment** — `horizon_lr_control` uses `--n-kv-heads 2` (`146,496,016` params). `ablation_a3_mha_kv8` changes `--n-kv-heads` to `8` (`155,343,376` params) while keeping scratch init, seed `1337`, AdamW `6e-4`, Muon `8e-4`, `d_model=640`, `d_ff=3072`, `local_window=256`, `global_rope_fraction=0.0`, `ple_static_scale=none`, `ple_pre_norm=False`, PR360 before cooldown, linear WSD, BF16, and Modal H100 class fixed. Because `ablation_a3_mha_kv8` adds `+6.04%` parameters, an optional iso-parameter FFN control (`d_ff=3456, n_kv_heads=2`, exact same `155,343,376` params) or intermediate `n_kv_heads=4` (`149,445,136` params) isolates head diversity from total capacity.
+- **Control and treatment** — The Horizon control uses 2 KV heads and 146,496,016 parameters. The treatment uses 8 KV heads and 155,343,376 parameters. Both use scratch seed 1337, baseline AdamW/Muon peaks, ReLU² width 3,072, window 256, global NoPE, unscaled PLE, PR360 before linear cooldown, BF16 and one Modal H100. An equal-size GQA control with width 3,456 would test the capacity explanation. The 4-KV-head arm would measure an intermediate dose and would also change parameter count.
 - **Parameters / expected VRAM** — **155,343,376** total, trainable, and deployed parameters (`+8,847,360` = `+6.04%`, `5,802,241` below the `161,145,617` Track A cap): **96,583,680** in Muon (`qkv_proj` across 18 layers adds `+8,847,360`) and **58,759,696** in AdamW (`q_norm`/`k_norm` remain shared `nn.RMSNorm(64)`). Zero auxiliary heads. Under the dense + 1 static PLE row active convention, active-per-token parameters are **117,595,792**. For `ablation_a3_mha_kv8`, teammate recovery (`d5d5b0d`) confirmed exact logged counts, **21.00 GiB** peak allocated VRAM, **442,907.95** tok/s (step 12,810) and **389,704.99** tok/s (final window). The pilot peaked at **21.00 GiB allocated**. Peak reserved VRAM remains missing.
 - **Start / data / budget** — Random initialization, seed `1337`, zero inherited weights/tokens. Pilot uses `/vol/data/pilot_32m` (`32,768,000` targets = 200 updates); full run uses `/vol/data/ultrafineweb_3b` (`2,999,910,400` targets = 18,310 updates, 250-update eval grid). Teammate recovery (`d5d5b0d`) confirmed `ablation_a3_mha_kv8` started once at step 0 (`resume=null`), consumed **2,999,910,400** exact exposures (0 logged replays), used seed `1337`, and matched the recovered Modal manifest (`fp=2d5d8beb...`, `metadata.json` SHA256 `72b2c7cd...`). The recovered pilot log records seed `1337`, corpus fingerprint `ab06ee45…`, and a resume at step 150 from its own `stage1_end.pt`. The observed segments cover 32,768,000 targets with zero observed replay. The first attempt's unlogged tail and its checkpoint hash remain unknown.
 - **GPU allocation and cost** — `ablation_a3_mha_kv8` ran on **NVIDIA H100 80GB HBM3** (`env.txt`: driver `620.70.06`, CUDA UMD `13.5`, PyTorch `2.8.0+cu128`, CUDA `12.8`, FlashAttention `2.8.3.post1`) for **7,471.6703 s** (**2.07546** logged trainer GPU-hours). Both pilot segments logged the same H100 environment and together account for at least **1,222.7364 s (0.33965 GPU-h)** of trainer time. GPU UUID, allocation, billed USD, the first attempt's exit reason, and evaluation costs remain missing.
-- **Pilot, correctness and ablation** — Mandatory 200-step engineering pilot `pilot_200_a3_mha_kv8` completed and produced standalone frozen CE (`5.673532426357269`) and position-bucket JSON. CPU unit tests [test_n_kv_heads.py](../tests/test_n_kv_heads.py) cover `{1,2,4,8}` config validation, exact parameter (`155,343,376`) and Muon bucket (`7`) counts, causal invariance, gradient flow on `qkv_proj` and `sink_logits`, checkpoint round-trip, `--n-kv-heads` CLI/resume mismatch guard, and `modal_run.py` wiring. These tests passed in the full WSL CPU suite at `63681d4`. Optional iso-parameter (`d_ff=3456`) and `n_kv_heads=4` ablations remain **Planned / Not yet run**.
+- **Pilot, correctness and ablation** — The 200-step engineering pilot completed historically. [MHA tests](../tests/test_n_kv_heads.py) cover configuration, parameter and optimizer bucket counts, causality, gradients, checkpoint round-trip and resume guards. They passed in the current CPU suite.
 - **Stopping and saving** — Stop at 200 updates (`pilot_200_a3_mha_kv8`) or 18,310 updates (`ablation_a3_mha_kv8`) and save `final_l3_mix.pt`. Preserve all interrupted/failed attempts and log any replay if resumed.
-- **Final evaluation and held-out plan** — Standalone frozen CE (`--batch-size 20`, CUDA BF16, FlashAttention, Liger), position-bucket CE, and unlimited four-task zero-shot benchmarks (`limit=null`, `truncated_requests=0`) are archived in `evaluate/output/` for `ablation_a3_mha_kv8`, alongside frozen CE and position buckets for `pilot_200_a3_mha_kv8`. The Horizon control has matching batch-20 [standalone CE](../evaluate/recheck/horizon_lr_control_bs20_validation.json) and [position buckets](../evaluate/recheck/horizon_lr_control_bs20_position.json). Instructor-held-out evaluation is pending.
+- **Final evaluation and held-out plan** — The full run has local batch-20 frozen CE, position-bucket CE, and unlimited benchmarks. The batch-20 Horizon control recheck is recoverable from Git history and agrees with the trainer endpoint. Its downloaded standalone JSON uses batch 1. See the [control recheck](PROPOSAL.md#standalone-horizon-control-recheck). The pilot's CE and position-bucket JSONs are in Git `cf07bb1^`. Instructor-held-out evaluation awaits the split.
 - **Primary code revisions** — Plumbing, `tests/test_n_kv_heads.py`, and evaluation JSONs landed in Git `8d656ee229aae53c47d4ac9f38c2513b16fbf9fe` (on top of `0fc3d5c853ba014359bdf8b0076578e9327edd3b`). Exact deployed training commit/dirty diff and Modal image ID are **Missing locally**.
-- **Risks and decision** — `ablation_a3_mha_kv8` achieved frozen CE **2.9841707572340965** (PPL **19.770101223678694**) with **zero logged replays** on H100 (`2.07546` h, `21.00 GiB`, max grad norm after step 10 = `0.9894`, 0 non-finite records), **−0.023968** nats below `horizon_lr_control` (`3.008138969540596`) and **−0.004984** nats below `horizon_lr_adamw_x4` (`2.9891551434993744`), with gains across every position bucket (`0–255`: −0.035472, `256–511`: −0.031709, `512–1023`: −0.024845, `1024–2047`: −0.018719, `256–2047_agg`: −0.022325) and the highest `Avg4` zero-shot score (**44.687%** vs `44.485%` control). Status: `miglioramento · preliminary` (#1 overall CE in exploratory screening). Pending before final Track A lock-in: confirm whether the `+6.04%` parameter increase is preferred over iso-parameter `horizon_lr_adamw_x4` (`2.989155`), and confirm RTX 3090 disposition.
+- **Risks and decision** — The full-MHA configuration has the lowest frozen CE in the downloaded screen and stays within the parameter band. Its improvement includes the additional 8,847,360 parameters. The position buckets show where the CE improved, while the independent effect of KV-head diversity remains untested. Team selection and course hardware acceptance are open.
+
+## Experiment ledger
+
+All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [training-data fingerprint](PROPOSAL.md#data-provenance). The checkpoints for these rows are at update `18,310` and represent trajectories of `2,999,910,400` targets. The exposure and GPU-hour columns cover the observed trainer segments. Timing ends at completion or the last logged event of an interrupted segment. Checkpoint hashes and original run paths are in the [artifact index](PROPOSAL.md#checkpoint-and-run-index).
+
+| Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [horizon_lr_control](../runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
+| [ablation_a3_mha_kv8](../runs/ablation_a3_mha_kv8/metrics.jsonl) · Full MHA, 8 KV heads | [2.984170757](../runs/ablation_a3_mha_kv8/validation_check.json) (20) | 19.770101 | 2,999,910,400 | 2.07546 | 21.00 | 389,705 |
+
+The full-MHA run was lower than the Horizon control at **72 of 74** checks, beginning at step 750, and ends **−0.023968** nats lower using the batch-20 control recheck. The improvement includes **−0.022325** nats for positions 256–2047. Its **44.687%** benchmark average is **+0.201 percentage points** versus this control. The change increases model size by 6.04%.
+
+### Validation curves
+
+These values come from the trainer at microbatch 20. The cooldown boundary is step `12,817` at `2,099,937,280` targets. [Comparison CSV](../evaluate/output/comparison.csv) · [Full curves and cooldown zoom](../evaluate/output/comparison.png)
+
+| Run | Points | 1,500 | 12,750 | 13,000 | 18,250 | 18,310 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `horizon_lr_control` | 74 | 3.689730 | 3.188721 | 3.158484 | 3.008251 | 3.008139 |
+| `ablation_a3_mha_kv8` | 74 | 3.672477 | 3.164867 | 3.132821 | 2.984403 | 2.984171 |
+
+### Position-bucket CE
+
+| Run | 0–255 | 256–511 | 512–1023 | 1024–2047 | 256–2047 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [horizon_lr_control](../runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
+| [ablation_a3_mha_kv8](../runs/ablation_a3_mha_kv8/position_bucket_ce.json) | 3.183988 | 2.984811 | 2.954483 | 2.948900 | 2.955625 |
+
+### Zero-shot benchmarks
+
+Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Easy `acc`, and ARC-Challenge `acc_norm`. Every linked JSON covers the unlimited four-task suite with zero truncated requests and records task revisions, sample counts, and standard errors.
+
+| Run | HellaSwag `acc` / `acc_norm` | PIQA `acc` / `acc_norm` | ARC-Easy `acc` / `acc_norm` | ARC-Challenge `acc` / `acc_norm` | Avg4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [horizon_lr_control](../runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
+| [ablation_a3_mha_kv8](../runs/ablation_a3_mha_kv8/evaluation.json) | 30.014 / 33.489 | 64.091 / 63.493 | 54.545 / 48.064 | 23.294 / 26.621 | 44.687 |
+
+### Historical pilot and remaining work
+
+`pilot_200_a3_mha_kv8` finished 200 updates with CE **5.673532426357269** at batch 20, **21.00 GiB** peak allocated and **≥0.33965** trainer GPU-hours. It resumed at step 150 from its own `stage1_end.pt`. The first-attempt tail, exit reason and resume-input SHA are unresolved. The historical evaluator's final SHA256 is `102aba193fc467775bb3eef6eabd229184528a7b611b172b9ebb3b3588b37e8b`. The reports survive in Git `cf07bb1^`. Preserve the pilot record and skip further pilot scoring.
+
+Remove `ablation_a3_gqa_kv4` from the active plan. Keep `ablation_a3_iso_dff3456` conditional on a parameter-independent mechanism claim or a course ablation requirement. An allowed-size full-MHA recipe result can be reported with the capacity limitation. [Remaining evidence and decisions](../MISSING_DATA.md)
 
 ## Training and evaluation commands
 
@@ -33,36 +75,8 @@ modal run --detach modal_run.py --action train --gpu H100 \
 modal run --detach modal_run.py --action eval --gpu H100 \
   --run-name ablation_a3_mha_kv8
 
-# Equivalent local RTX 3090 / Linux worker invocation (if confirming on course GPU; add --grad-checkpointing if VRAM-bound)
+# Equivalent local RTX 3090 / Linux worker invocation (if a matched course pair is required)
 python train.py --data-dir data/ultrafineweb_3b --validate-data-only
 GPU_ID="${GPU_ID:?Set assigned GPU}" OUT_DIR=runs/confirm_a3_mha_kv8 \
-  bash scripts/train.sh --n-kv-heads 8 --seed 1337
+  bash scripts/train.sh --n-kv-heads 8
 ```
-
-## Experiment ledger
-
-Raw `ablation_a3_mha_kv8` H100 logs, exact exposure count (`0` replays), `21.00 GiB` peak, `389,704.99` final tok/s, and verified checkpoint hash were recovered on `origin/main` (`d5d5b0d`); The raw A3 pilot and Horizon control logs are now available in local `runs/`. The A3 pilot's final trainer CE matches its standalone CE.
-
-| Run | Change | Seed | Checkpoint targets | Actual exposures | GPU / logged GPU-hours | Peak GiB / final targets/s | Frozen CE (eval bs) | Status and next decision |
-|---|---|---:|---:|---|---|---|---:|---|
-| `horizon_lr_control` | Baseline GQA `n_kv_heads=2`, `146,496,016` params | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 1.91754 | 19.29 / 423242.00 | [3.008138969540596](../evaluate/recheck/horizon_lr_control_bs20_validation.json) (`bs=20`) | `risultato inconclusivo · control`. |
-| `pilot_200_a3_mha_kv8` | Full MHA `--n-kv-heads 8`, 200-step pilot (`155,343,376` params) | 1337 | 32,768,000 | ≥32,768,000 (no observed replay) | H100 80GB HBM3 / ≥0.33965 | 21.00 / 397354.18 | [5.673532426357269](../evaluate/output/pilot_200_a3_mha_kv8_validation.json) (`bs=20`) | `risultato inconclusivo · engineering pilot`. Resumed at step 150. The trainer and standalone final CEs agree. |
-| `ablation_a3_mha_kv8` | Full MHA `--n-kv-heads 8`, full 3B (`155,343,376` params) | 1337 | 2,999,910,400 | 2,999,910,400 (0 replays) | H100 80GB HBM3 / 2.07546 | 21.00 / 389704.99 | [2.9841707572340965](../evaluate/output/ablation_a3_mha_kv8_validation.json) (`bs=20`) | `miglioramento · preliminary (#1 overall)`. |
-
-| Run | Recorded corpus path | Initialization / interruption / resume | Final checkpoint SHA256 | Position buckets & Zero-shot evidence |
-|---|---|---|---|---|
-| `horizon_lr_control` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `743bb1e8f373120185ec2c61ab60e7eb501ee18ef1e14231f181fb9b01c153b1` | [Position at batch 20](../evaluate/recheck/horizon_lr_control_bs20_position.json) · [Four tasks](../evaluate/output/horizon_lr_control_benchmarks.json) |
-| `pilot_200_a3_mha_kv8` | `/vol/data/pilot_32m` | Scratch, resumed from same-run `stage1_end.pt` at step 150. Checkpoint SHA256 from the evaluator | `102aba193fc467775bb3eef6eabd229184528a7b611b172b9ebb3b3588b37e8b` | [Position](../evaluate/output/pilot_200_a3_mha_kv8_position.json) · Benchmarks skipped (`--no-run-benchmarks`) |
-| `ablation_a3_mha_kv8` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume (`step=0→18,310`). | `fba59f92b2b7253afd2bcf75457b4c601aba77eef56b52713e62800279fc7563` | [Position](../evaluate/output/ablation_a3_mha_kv8_position.json) · [Four tasks](../evaluate/output/ablation_a3_mha_kv8_benchmarks.json) |
-
-### Position-bucket CE & Zero-shot summary (`ablation_a3_mha_kv8` vs `horizon_lr_control`)
-
-- **Position buckets (`262,144` targets)**: `0–255`: **3.183988** (Δ `−0.035472`), `256–511`: **2.984811** (Δ `−0.031709`), `512–1023`: **2.954483** (Δ `−0.024845`), `1024–2047`: **2.948900** (Δ `−0.018719`), `256–2047_agg`: **2.955625** (Δ `−0.022325`).
-- **Zero-shot (no limit, `truncated_requests=0`)**: HellaSwag `acc_norm=33.489% ± 0.47%` (`acc=30.014%`), PIQA `acc=64.091% ± 1.12%` (`acc_norm=63.493%`), ARC-Easy `acc=54.545% ± 1.02%` (`acc_norm=48.064%`), ARC-Challenge `acc_norm=26.621% ± 1.29%` (`acc=23.294%`), `Avg4=44.687%` (vs `44.485%` control).
-
-### Planned or deferred ablations
-
-| Run | Configuration | Planned seed | Planned targets | Status and next decision |
-|---|---|---:|---|---|
-| `ablation_a3_iso_dff3456` | `n_kv_heads=2, d_ff=3456` (`155,343,376` exact iso-params) | 1337 | 2,999,910,400 | Planned / Not yet run. Run if needed to isolate K/V diversity from `+6.04%` capacity. |
-| `ablation_a3_gqa_kv4` | `n_kv_heads=4` (`149,445,136` params, 2:1 GQA) | 1337 | 2,999,910,400 | Planned / Not yet run. Optional intermediate KV-head dose ablation. |

@@ -1,5 +1,6 @@
 import csv, json
 from pathlib import Path
+import sys
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -13,11 +14,19 @@ EXPECTED = {"linear": (0.75, 0.50, 0.25), "cosine": (0.854, 0.50, 0.146), "sqrt"
 
 def load(path):
     rows = []
-    for line in (Path(path) / "metrics.jsonl").read_text().splitlines():
-        try:
-            rows.append(json.loads(line))
-        except json.JSONDecodeError:
-            pass
+    log_path = Path(path) / "metrics.jsonl"
+    with log_path.open("rb") as stream:
+        for line in stream:
+            try:
+                rows.append(json.loads(line.decode("utf-8")))
+            except json.JSONDecodeError:
+                continue
+            except UnicodeDecodeError:
+                if not rows or rows[-1]["event"] != "complete":
+                    raise
+                print(f"{log_path}: ignored non-UTF-8 data after the completion event",
+                      file=sys.stderr)
+                break
     return rows
 
 curves = {}
@@ -74,8 +83,14 @@ with (OUTPUT_DIR / "comparison.csv").open("w", newline="") as f:
     for s in all_steps:
         w.writerow([s, s * TOK_PER_STEP] + [curves[n].get(s, "") for n in names])
 
-batch_size = (len(names) + 1) // 2
-groups = [names[i:i + batch_size] for i in range(0, len(names), batch_size)]
+group_count = min(3, len(names))
+group_size, extra_runs = divmod(len(names), group_count)
+groups = []
+start = 0
+for index in range(group_count):
+    stop = start + group_size + (index < extra_runs)
+    groups.append(names[start:stop])
+    start = stop
 fig, axes = plt.subplots(len(groups), 2, figsize=(13, 4.5 * len(groups)),
                          layout="constrained", squeeze=False)
 for group, row in zip(groups, axes):

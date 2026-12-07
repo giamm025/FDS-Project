@@ -2,10 +2,10 @@
 
 **Provisional leading candidates for main modification (`modifica principale`)** — Two new Modal H100 runs have surpassed the previous provisional pick (`horizon_lr_x4`, CE `2.9946908336132765`):
 
-1. **`ablation_a3_mha_kv8`** (**#1 overall frozen CE**, Full MHA `--n-kv-heads 8`, `155,343,376` params = `+6.04%`, strictly inside the `131,846,415–161,145,617` ±10% band): frozen CE **2.9841707572340965** (PPL `19.770101223678694`) vs `horizon_lr_control` **3.0081390477716923**, a **−0.023968**-nat improvement (`Avg4 = 44.687%` vs `44.485%` control). [MHA proposal](PROPOSAL_MHA_KV8.md)
-2. **`horizon_lr_adamw_x4`** (**#1 exact iso-parameter CE**, 4× AdamW peak `2.4e-3` / 1× Muon `8e-4`, `146,496,016` params): frozen CE **2.9891551434993744** (PPL `19.868889038470265`) vs `horizon_lr_control` **3.0081390477716923**, a **−0.018984**-nat improvement (`Avg4 = 44.043%`), backed by the complete 5-arm LR factorial/ablation (`control`, `adamw_x4`, `x4`, `muon_x4`, `a1_muon_2x`). [AdamW proposal](PROPOSAL_ADAM.md) · [Horizon LR proposal](PROPOSAL_HORIZON_LR.md)
+1. **`ablation_a3_mha_kv8`** (**#1 overall frozen CE**, Full MHA `--n-kv-heads 8`, `155,343,376` params = `+6.04%`, strictly inside the `131,846,415–161,145,617` ±10% band): frozen CE **2.9841707572340965** (PPL `19.770101223678694`) vs `horizon_lr_control` [3.008138969540596](../evaluate/recheck/horizon_lr_control_bs20_validation.json), a **−0.023968**-nat improvement (`Avg4 = 44.687%` vs `44.485%` control). [MHA proposal](PROPOSAL_MHA_KV8.md)
+2. **`horizon_lr_adamw_x4`** (**#1 exact iso-parameter CE**, 4× AdamW peak `2.4e-3` / 1× Muon `8e-4`, `146,496,016` params): frozen CE **2.9891551434993744** (PPL `19.868889038470265`) vs `horizon_lr_control` [3.008138969540596](../evaluate/recheck/horizon_lr_control_bs20_validation.json), a **−0.018984**-nat improvement (`Avg4 = 44.043%`), backed by the complete 5-arm LR factorial/ablation (`control`, `adamw_x4`, `x4`, `muon_x4`, `a1_muon_2x`). [AdamW proposal](PROPOSAL_ADAM.md) · [Horizon LR proposal](PROPOSAL_HORIZON_LR.md)
 
-Both candidates record `step=18,310`, `training_tokens=2,999,910,400`, `seed=1337`, and `0` logged replays on `NVIDIA H100 80GB HBM3` (verified from teammates' Modal run logs recovered into `origin/main` commits `d5d5b0d` and `420c734`, evaluated at `--batch-size 20` vs `--batch-size 1` on `horizon_lr_control`). Raw `runs/<name>/` directories remain on teammates' Modal volume / machines (not committed to Git), and raw logs for `pilot_200_a3_mha_kv8` and `pilot_200_a4_ple_pre_norm` remain **Missing locally**. Team lock-in of **one** final `modifica principale`, `--batch-size 20` parity re-eval of `horizon_lr_control`, recovery of the two missing 200-step pilot logs, and course RTX 3090 hardware disposition remain pending.
+Both candidates record `step=18,310`, `training_tokens=2,999,910,400`, `seed=1337`, and `0` logged replays on `NVIDIA H100 80GB HBM3` (verified from teammates' Modal run logs recovered into `origin/main` commits `d5d5b0d` and `420c734`). The local workspace now contains the A1–A4 runs and the trainer logs for the two 200-step pilots and the seven Horizon control, joint LR, Muon and pilot runs. AdamW-only raw artifacts, team lock-in of one main modification, and the course RTX 3090 decision remain pending. The control and both candidates now have standalone evaluation at batch 20.
 
 Final CE across tried candidates served as **exploratory screening (`screening esplorativo`)**. Choosing a winner solely by ranking those scores is exploratory, especially across different corpora, evaluator batch sizes, parameter counts, and training hardware. A strong conclusion requires comparing the winner with a matched control on the same corpus bytes and order, seed, and protocol. The public development set was used for screening; reserve the instructor-held-out split for confirmation if supplied.
 
@@ -22,7 +22,7 @@ Final CE across tried candidates served as **exploratory screening (`screening e
 - **Hardware, cost and allocation** — Course protocol specifies one allocated RTX 3090. Measured local/Modal evidence includes H100, L4, an RTX 5070 Ti setup, and 5 GPU cost-benchmark pilots in [gpu_bench_cost_summary.json](../runs/gpu_bench_cost_summary.json). Approved course budget and RTX 3090 hardware waivers/confirmations are **Missing locally**. Logged GPU-hours use one GPU times trainer `start`-to-`complete` seconds divided by `3,600`; setup before `start`, billing, offline prep, eval jobs, and missing attempt tails require separate accounting.
 - **Pilot, correctness and ablation** — At audit checkout `8d656ee229aae53c47d4ac9f38c2513b16fbf9fe`, `scripts/verify_artifacts.py --checkpoints none` PASSED (`baselines/validation/manifest.json`, 3 files). At earlier checkout `6b97ea6`, CPU preflight passed `check_starter.py` and all 69 unit tests. New unit tests [test_n_kv_heads.py](../tests/test_n_kv_heads.py) and [test_ple_pre_norm.py](../tests/test_ple_pre_norm.py) landed in `8d656ee`; full Linux/CUDA execution of `check_starter.py` and `unittest` at `8d656ee` is pending on this Windows host (system Python lacks `torch`/`huggingface_hub`, WSL `.venv-wsl` lacks `numpy`/`torch` and `debug.sh` check failed on WSL path/shell).
 - **Final evaluation** — Use matched CUDA BF16, FlashAttention, and Liger with the same `--batch-size 20`. Report final CE, full loss curves, position-bucket CE, and unlimited zero-shot HellaSwag, PIQA, ARC-Easy, and ARC-Challenge, retaining both raw and normalized metrics. Use the instructor-held-out split if supplied. Remaining evidence gaps are tracked in [TODO_REPORT.md](../TODO_REPORT.md).
-- **Primary references and risks** — [Track A brief](../docs/TRACKS.md#a-lower-loss-at-the-same-token-budget) · [Protocol](../docs/PROTOCOL.md) · [Deliverables](../docs/DELIVERABLES.md) · [Course handout](../assignment/project_assigment.pdf) · [Technical guide](../Experiments.md) · [Execution guide](../EXPERIMENTS_IMPLEMENTATION_INSTRUCTIONS.md). Screening on the public split, a single seed, missing raw Modal logs for the 2 newest 200-step pilots, `bs=1` vs `bs=20` parity on `horizon_lr_control`, replay in `d_model`/`muon_x4`, and RTX 3090 vs H100/L4/5070 Ti hardware differences limit causal claims.
+- **Primary references and risks** — [Track A brief](../docs/TRACKS.md#a-lower-loss-at-the-same-token-budget) · [Protocol](../docs/PROTOCOL.md) · [Deliverables](../docs/DELIVERABLES.md) · [Course handout](../assignment/project_assigment.pdf) · [Technical guide](../Experiments.md) · [Execution guide](../EXPERIMENTS_IMPLEMENTATION_INSTRUCTIONS.md). Screening on the public split, a single seed, the A3 pilot's unlogged first-attempt tail, replay in `d_model`/`muon_x4`, and RTX 3090 vs H100/L4/5070 Ti hardware differences limit causal claims.
 
 ## Data provenance
 
@@ -30,10 +30,10 @@ The supplied preparation defaults pin English Ultra-FineWeb L2 to `openbmb/Ultra
 
 | Corpus and use | Recorded `data_fingerprint` | Prepared `metadata.json` file SHA256 |
 |---|---|---|
-| `data/ultrafineweb_3b`, local runs and cooldown | `4fe744660bcb81e8f1f73cfd9bb08df1dd7bcd91b21e72e599bd6847177ffc30` | Missing locally |
+| `data/ultrafineweb_3b`, local prepared copy | `4fe744660bcb81e8f1f73cfd9bb08df1dd7bcd91b21e72e599bd6847177ffc30` | `d7b59a11f3b6755bdf9fb6cd882a4614de0060583c35f30ee5528c7959a68107` (local copy) |
 | `/vol/data/ultrafineweb_3b`, Modal full runs | `2d5d8bebb022b2b7b1d29259c5c4b852140409f234f2c67b5bb5ac70982d57b3` | `72b2c7cd7bffdf2010194fbcd37c95e100f7d08161a4437647b57fbf3d88c12a` (recovered from Modal `miniple-storage`) |
 | `/vol/data/pilot_32m`, observed 200-step pilots | `ab06ee4589f5f8bd15f5ecf83150a901eb2e764cce49d22c48c90927321ff8a` | `c8f581d997e837f51cfe88c8f1efb79cdd8c0e630d7614b68669652b1f9cd197` (recovered from Modal `miniple-storage`) |
-| `/vol/data/horizon_lr_1500` or separate local pilot corpus | Deferred / Not yet run | Missing locally |
+| `/vol/data/horizon_lr_1500`, four measured Horizon pilots | `0adf6e6a0e8716fab8a53c9afb8223aaaf94a6a80803cd501e3df60b13917f1b` (logged) | Pending |
 
 The [frozen reference](../baselines/validation/manifest.json) was verified directly (`PASS` via `scripts/verify_artifacts.py --checkpoints none`):
 
@@ -50,7 +50,7 @@ The [frozen reference](../baselines/validation/manifest.json) was verified direc
 | [Full MHA (`n_kv_heads=8`)](PROPOSAL_MHA_KV8.md) | `horizon_lr_control` (`n_kv_heads=2`, `146.5M`), H100 | `pilot_200_a3_mha_kv8` & `ablation_a3_mha_kv8` (`155.3M`, `+6.04%`, `2.07546` h, `0` replays); optional iso-param `d_ff=3456` / `kv=4` | **#1 overall CE (`2.984171`, Δ `−0.023968`, `Avg4=44.687%`)**. Candidate for `modifica principale` pending team choice between parameter-increase vs iso-param (`adamw_x4`). |
 | [AdamW 4× peak](PROPOSAL_ADAM.md) | `horizon_lr_control` (`1×` / `1×`), H100 | `horizon_lr_adamw_x4` (`4×` AdamW / `1×` Muon, `146.5M`, `2.08744` h, `0` replays) | **#1 iso-parameter CE (`2.989155`, Δ `−0.018984`)**; beats control at all 74 points. Candidate for `modifica principale`. |
 | [Horizon LR & Muon ablation](PROPOSAL_HORIZON_LR.md) | `horizon_lr_control`, H100, exact exposure | `horizon_lr_x4`, `horizon_lr_muon_x4` (replayed), `ablation_a1_muon_2x` (`2×` Muon, `1.97818` h, `0` replays) | `2×` Muon (`3.002951`, Δ `−0.005188`) inconclusive; `4×` Muon (`3.019188`) falsified. Keep `muon_lr=8e-4`. |
-| [PLE Pre-Norm](PROPOSAL_PLE_PRE_NORM.md) | `horizon_lr_control` (post-`out_norm`), H100 | `pilot_200_a4_ple_pre_norm` & `ablation_a4_ple_pre_norm` (`--ple-pre-norm`, `146.5M`, `2.01614` h, `0` replays) | **Clears `≤ −0.010` (`2.998089`, Δ `−0.010050`)** at exact `Δ=0` params. Per-layer RMS diagnostic table & `pilot_200_a4` raw logs pending. |
+| [PLE Pre-Norm](PROPOSAL_PLE_PRE_NORM.md) | `horizon_lr_control` (post-`out_norm`), H100 | `pilot_200_a4_ple_pre_norm` & `ablation_a4_ple_pre_norm` (`--ple-pre-norm`, `146.5M`, `2.01614` h, `0` replays) | **Clears `≤ −0.010` (`2.998089`, Δ `−0.010050`)** at exact `Δ=0` params. Pilot CE at step 0 and per-layer RMS for both runs are recorded in the family proposal. |
 | [PLE static scale](PROPOSAL_PLE_STATIC_SCALE.md) | `track_a_ple_scale_none` (`α=1.0`), H100 | `ablation_a2_ple_scale_ple_dim` (`α=8.0`, `2.18410` h, `0` replays), `track_a_ple_scale_d_model` (`α=25.3`, replayed), 200-step pilots | Complete 3-point dose-response: `ple_dim` `2.999326` (Δ `−0.010184` vs `ple_scale_none` / `−0.008813` vs `horizon_lr_control`); `d_model` `2.995970` with replay caveat. |
 | [Partial global RoPE](PROPOSAL_PARTIAL_ROPE.md) | Planned `track_a_control_l4` (NoPE). H100 NoPE exploratory | `pilot_partial_rope50`, `track_a_partial_rope50`, planned `track_a_rope100` | Small numerical gain (`3.002614`, Δ `−0.006897` vs H100 NoPE) with unmatched L4/H100 control. |
 | [Cooldown shape](PROPOSAL-cosine-sqrt.md) | Planned same-root linear replay; `pilot_5070ti` exploratory | `cooldown_cosine` and `cooldown_sqrt` | `cooldown_sqrt` (`3.007676`, `−0.001209`) & `cooldown_cosine` (`3.013065`, `+0.004181`) exploratory; root SHA & linear replay missing. |
@@ -62,13 +62,13 @@ The [frozen reference](../baselines/validation/manifest.json) was verified direc
 
 | Mandatory item | `ablation_a3_mha_kv8` (#1 overall) | `horizon_lr_adamw_x4` (#1 iso-parameter) |
 |---|---|---|
-| Exact-budget `2,999,910,400` checkpoint + SHA256 | `step=18310`, `fba59f92b2b7253afd2bcf75457b4c601aba77eef56b52713e62800279fc7563` (ckpt verified on Modal teammate env; **Missing locally**) | `step=18310`, `c223849c0d1862b7b9d4e6b0ba1e15b64e1a4482c8c1ba0d9141497bed6ab793` (ckpt verified on Modal teammate env; **Missing locally**) |
+| Exact-budget `2,999,910,400` checkpoint + SHA256 | `step=18310`, `fba59f92b2b7253afd2bcf75457b4c601aba77eef56b52713e62800279fc7563` (matches local checkpoint) | `step=18310`, `c223849c0d1862b7b9d4e6b0ba1e15b64e1a4482c8c1ba0d9141497bed6ab793` (archived evaluator hash; checkpoint pending locally) |
 | Load and frozen evaluation (`bs=20`, BF16/Flash/Liger) | [Validation JSON](../evaluate/output/ablation_a3_mha_kv8_validation.json) (**2.9841707572340965**) | [Validation JSON](../evaluate/output/horizon_lr_adamw_x4_validation.json) (**2.9891551434993744**) |
 | Unlimited zero-shot suite (`limit=null`, `trunc=0`) | [Benchmarks JSON](../evaluate/output/ablation_a3_mha_kv8_benchmarks.json) (`Avg4 = 44.687%`) | [Benchmarks JSON](../evaluate/output/horizon_lr_adamw_x4_benchmarks.json) (`Avg4 = 44.043%`) |
 | Position-bucket diagnostic | [Position JSON](../evaluate/output/ablation_a3_mha_kv8_position.json) (`256-2047_agg = 2.955625`) | [Position JSON](../evaluate/output/horizon_lr_adamw_x4_position.json) (`256-2047_agg = 2.959206`) |
 | Curves (`metrics.jsonl` & plots) | All 74 validation points in [comparison.csv](../evaluate/output/comparison.csv) & [comparison.png](../evaluate/output/comparison.png); raw `metrics.jsonl` summarized by teammate (not committed) | All 74 validation points in [comparison.csv](../evaluate/output/comparison.csv) & [comparison.png](../evaluate/output/comparison.png); raw `metrics.jsonl` summarized by teammate (not committed) |
 | Parameter, cost & correctness | `155,343,376` params verified by [test_n_kv_heads.py](../tests/test_n_kv_heads.py); H100 `2.07546` GPU-h, `21.00 GiB`, `389,704.99` final / `442,907.95` S1 tok/s, `0` replays | `146,496,016` params verified by [test_peak_lr.py](../tests/test_peak_lr.py); H100 `2.08744` GPU-h, `19.29 GiB`, `430,376.85` final tok/s, `0` replays |
-| Matched control & ablation | `horizon_lr_control` (`bs=1` archived; re-score at `bs=20` for parity); iso-param `d_ff=3456` / `kv=4` optional | `horizon_lr_control` (`bs=1` archived; re-score at `bs=20` for parity); complete 2×2+A1 LR factorial (`control`, `adamw_x4`, `x4`, `muon_x4`, `a1_muon_2x`) |
+| Matched control & ablation | [Horizon control at batch 20](../evaluate/recheck/horizon_lr_control_bs20_validation.json); iso-param `d_ff=3456` / `kv=4` optional | [Horizon control at batch 20](../evaluate/recheck/horizon_lr_control_bs20_validation.json); complete 2×2+A1 LR factorial (`control`, `adamw_x4`, `x4`, `muon_x4`, `a1_muon_2x`) |
 | Held-out / course RTX 3090 | Held-out split & RTX 3090 disposition **Missing locally** | Held-out split & RTX 3090 disposition **Missing locally** |
 
 Once the selected checkpoint(s) are pulled from Modal (`modal volume get miniple-storage runs/<RUN>/final_l3_mix.pt runs/<RUN>/`), reproduce frozen evaluation (`--batch-size 20`), benchmarks, and fixed-prompt generation with:
@@ -93,7 +93,7 @@ python scripts/generate.py --checkpoint runs/<CHOSEN_MAIN_RUN>/final_l3_mix.pt \
 
 ## Experiment ledger
 
-Local `runs/` contains extracted directories for `pilot_5070ti`, `cooldown_cosine`, `cooldown_sqrt`, `track_a_swiglu_d2048`, `pilot_swiglu` (logs/env + `final_l3_mix.pt` recovered from Modal), and `gpu_bench_{l4,a10,l40s,a100_40gb,h100}` (logs/env recovered from Modal), plus `.7z`/`.zip` archives for `track_a_control`, `track_a_full_softmax`, `pilot_5070ti`, `cooldown_cosine`, `cooldown_sqrt`, and `track_a_swiglu_d2048`. Raw directories for all other Modal runs remain on teammates' Modal volumes/machines (with H100 run logs, GPU-hours, VRAM, throughput, seeds, and `0`-replay confirmations for `horizon_lr_adamw_x4` and `ablation_a1..a4` verified via `origin/main` commits `d5d5b0d` and `420c734`). Recorded GPU-hours across the 15 `8a079d4`-audited runs (`96.49350` h) + `horizon_lr_adamw_x4` (`2.08744` h) + `ablation_a1..a4` (`8.25388` h) + `pilot_swiglu` (`0.44089` h) + the 5 `gpu_bench_*` pilots (`1.40420` h) sum to **108.67991 GPU-hours** (lower bound excluding unretrieved tails and the 2 missing 200-step pilot logs).
+The current workspace contains A1–A4 checkpoints and logs plus the 200-step and Horizon pilots, the Horizon control, joint 4× and Muon-only raw logs. Other local recoveries are tracked by their owners in the [team TODO](../TODO_REPORT.md). The previous cost subtotal was **108.67991 GPU-h**. Add the two explicitly excluded 200-step pilots (**≥0.79439 GPU-h**) for a revised lower bound of **109.47430 GPU-h**. The four recovered 1,500-step Horizon pilots total **1.34149 GPU-h** and are itemized in the [Horizon proposal](PROPOSAL_HORIZON_LR.md#recovered-1500-step-horizon-pilots); reconcile them against the historical cost ledger before adding them to the subtotal.
 
 | Run | Change | Seed | Checkpoint targets | Actual exposures | GPU-hours from logs | Frozen CE | Status | Next decision |
 |---|---|---:|---:|---|---:|---:|---|---|
@@ -111,15 +111,50 @@ Local `runs/` contains extracted directories for `pilot_5070ti`, `cooldown_cosin
 | `track_a_ple_scale_none` | No PLE scale, full budget (H100) | 1337 | 2,999,910,400 | 2,999,910,400 | 2.41558 | [3.009510323405266](../evaluate/output/track_a_ple_scale_none_validation_check.json) | `risultato inconclusivo · control` | PLE family comparator. |
 | `track_a_ple_scale_d_model` | √640 PLE scale, full budget (H100) | 1337 | 2,999,910,400 | ≥ 3,268,608,000 | ≥ 2.27124 | [2.9959704875946045](../evaluate/output/track_a_ple_scale_d_model_validation_check.json) | `risultato inconclusivo · replayed candidate` | Repeat without replay if pursuing. |
 | `ablation_a2_ple_scale_ple_dim` | √64 PLE scale (`ple_dim`), full budget | 1337 | 2,999,910,400 (0 replays) | 2.18410 | 19.29 GiB / 425,758.73 final (474,288.56 S1) tok/s | [2.9993264749646187](../evaluate/output/ablation_a2_ple_scale_ple_dim_validation.json) | `risultato inconclusivo` (−0.010184 vs `ple_none`) | Completes PLE dose-response. |
-| `horizon_lr_control` | 1× AdamW (`6e-4`) / 1× Muon (`8e-4`) (H100) | 1337 | 2,999,910,400 | 2,999,910,400 | 1.91754 | [3.0081390477716923](../evaluate/output/horizon_lr_control_validation.json) | `risultato inconclusivo · control` | Matched comparator; re-eval `bs=20`. |
+| `horizon_lr_control` | 1× AdamW (`6e-4`) / 1× Muon (`8e-4`) (H100) | 1337 | 2,999,910,400 | 2,999,910,400 | 1.91754 | [3.008138969540596](../evaluate/recheck/horizon_lr_control_bs20_validation.json) | `risultato inconclusivo · control` | Matched comparator at batch 20. |
 | `horizon_lr_x4` | 4× AdamW (`2.4e-3`) / 4× Muon (`3.2e-3`) (H100) | 1337 | 2,999,910,400 | 2,999,910,400 | 1.89717 | [2.9946908336132765](../evaluate/output/horizon_lr_x4_validation.json) | `miglioramento · superseded` | Superseded by `horizon_lr_adamw_x4`. |
 | `horizon_lr_muon_x4` | 1× AdamW (`6e-4`) / 4× Muon (`3.2e-3`) (H100) | 1337 | 2,999,910,400 | ≥ 3,119,513,600 | ≥ 2.05302 | [3.0191875733435154](../evaluate/output/horizon_lr_muon_x4_validation.json) | `peggioramento · replayed ablation` | Falsified; retain replay caveat. |
-| `horizon_lr_adamw_x4` | **4× AdamW (`2.4e-3`) / 1× Muon (`8e-4`)** | 1337 | 2,999,910,400 (0 replays) | 2.08744 | 19.29 GiB / 430,376.85 final tok/s | [2.9891551434993744](../evaluate/output/horizon_lr_adamw_x4_validation.json) | `miglioramento · preliminary (#1 iso-param)` | Candidate main mod; re-score `control` at `bs=20`. |
+| `horizon_lr_adamw_x4` | **4× AdamW (`2.4e-3`) / 1× Muon (`8e-4`)** | 1337 | 2,999,910,400 (0 replays) | 2.08744 | 19.29 GiB / 430,376.85 final tok/s | [2.9891551434993744](../evaluate/output/horizon_lr_adamw_x4_validation.json) | `miglioramento · preliminary (#1 iso-param)` | Candidate main modification. |
 | `ablation_a1_muon_2x` | 1× AdamW (`6e-4`) / 2× Muon (`1.6e-3`) | 1337 | 2,999,910,400 (0 replays) | 1.97818 | 19.29 GiB / 434,767.50 final (486,224.26 S1) tok/s | [3.0029511526226997](../evaluate/output/ablation_a1_muon_2x_validation.json) | `risultato inconclusivo` | Completes Muon LR ablation. |
-| `pilot_200_a3_mha_kv8` | Full MHA (`n_kv_heads=8`), 200-step pilot | Missing locally | 32,768,000 | Missing locally (eval `step=200`) | Missing locally | [5.673532426357269](../evaluate/output/pilot_200_a3_mha_kv8_validation.json) | `risultato inconclusivo · engineering pilot` | Pull Modal logs/metrics. |
+| `pilot_200_a3_mha_kv8` | Full MHA (`n_kv_heads=8`), 200-step pilot | 1337 | 32,768,000 | ≥32,768,000 (no observed replay) | H100 / ≥0.33965 | [5.673532426357269](../evaluate/output/pilot_200_a3_mha_kv8_validation.json) | `risultato inconclusivo · engineering pilot` | Resumed from its step-150 checkpoint. First-attempt tail unavailable. |
+
+### Recovered run provenance
+
+- The original three text artifacts are present for all 13 runs in the `filo-pierbatti3` listing. The WSL checkout at `63681d4bea81bcbb29fb539229deb82b97032d8c` passed `check_starter.py`, frozen artifact verification and all 81 CPU tests. Local A1–A4 checkpoint SHA256s match their evaluator JSONs.
+- The control and A3 full-run schedules both log seed `1337`, 18,310 updates and corpus fingerprint `2d5d8bebb022b2b7b1d29259c5c4b852140409f234f2c67b5bb5ac70982d57b3`. Their logged model configurations differ only in `n_kv_heads` (`2 → 8`). At microbatch 20 the logged trainer CEs are `3.008138969540596` for the control and `2.9841707572340965` for A3. The standalone control run reproduced its trainer CE exactly at batch 20. The archived batch-1 result differs by `7.82e-8` nats.
+
+### Standalone Horizon control recheck
+
+The [Modal evaluation](https://modal.com/apps/pierbattisti-2114213/main/ap-I1ZIVNag7ch4xE3dtp8f3a) completed on 2026-12-06 using `pierbattisti-2114213`. The control checkpoint was transferred from `filo-pierbatti3` and matched SHA256 `743bb1e8f373120185ec2c61ab60e7eb501ee18ef1e14231f181fb9b01c153b1`. The job invoked `evaluate_on_l4.with_options(gpu="H100!", timeout=600, retries=0)` at checkout `63681d4` with `run_benchmarks=False` and `run_position_buckets=True`. Both reports cover 262,144 frozen targets at batch 20 with CUDA BF16 and FlashAttention. The standalone CE used Liger and the position evaluator gave overall CE `3.0081390324448876`. The job's billed cost is pending. [Standalone CE](../evaluate/recheck/horizon_lr_control_bs20_validation.json) · [Position buckets](../evaluate/recheck/horizon_lr_control_bs20_position.json)
+
+| Full run | Standalone CE at batch 20 | ΔCE vs Horizon control |
+|---|---:|---:|
+| `horizon_lr_control` | 3.008138970 | — |
+| `ablation_a3_mha_kv8` | 2.984170757 | −0.023968212 |
+| `horizon_lr_adamw_x4` | 2.989155143 | −0.018983826 |
+| `ablation_a4_ple_pre_norm` | 2.998088904 | −0.010050066 |
+- The full corpus metadata SHA256 is `d7b59a11f3b6755bdf9fb6cd882a4614de0060583c35f30ee5528c7959a68107` for the local prepared copy and `72b2c7cd7bffdf2010194fbcd37c95e100f7d08161a4437647b57fbf3d88c12a` for the downloaded Modal copy. The prior local audit matched these packed training shard hashes across both copies. Live hashes of the mounted volume and the document-level leakage audit remain pending.
+
+| Packed shard | SHA256 from the two local copies |
+|---|---|
+| `stage1_l2.bin` | `9f00d14ab300ca87c502f5f7ac5a74b2a17c2acab62f82e9f8513501cbdde454` |
+| `decay_l2.bin` | `138786abc20a07f3e162b815ac71029fe65dbfd07cec06ea013499b0323fe007` |
+| `decay_l3_qa.bin` | `1c50faaeecd7f1b4dfbe3633c2482328336eab3125944c5cfde99382252f5b4c` |
+| `decay_l3_style.bin` | `4781f76e372668310009b5f67578fb6393856212ac2853c3bf6554df4cd510de` |
+
+Both 200-step pilots log corpus fingerprint `ab06ee4589f5f8bd151f5ecf83150a901eb2e764cce49d22c48c90927321ff8a`. The `pilot_32m` files retrieved from the original profile passed the CPU dataset check. The SHA256s below are from those downloaded bytes.
+
+| Pilot shard | SHA256 |
+|---|---|
+| `stage1_l2.bin` | `1e620136626d02d875eebcafada7ef775e703af86395cd2a539937102e25bd61` |
+| `decay_l2.bin` | `e52bba4188de59dba46b01a48803a2b15a27a4dc3a75e389a83690889f18c646` |
+| `decay_l3_qa.bin` | `18a7faf4afc656cc11374fa69b747136cb3846413550426699a7cc6a4e93d1d1` |
+| `decay_l3_style.bin` | `c9c623d03e25810dd8026400c9321de44d27b4a81d919f644254929e2af226c4` |
+
+The Modal billing export for `filo-pierbatti3`, from `2026-11-28` inclusive to `2026-12-06` exclusive, reports **$73.2647395** across 43 `miniple-experiments` usage entries in `main`. Allocation of that total to individual runs still requires the original app and job records.
 | `ablation_a3_mha_kv8` | **Full MHA (`n_kv_heads=8`, `155.3M` params)** | 1337 | 2,999,910,400 (0 replays) | 2.07546 | 21.00 GiB / 389,704.99 final (442,907.95 S1) tok/s | [2.9841707572340965](../evaluate/output/ablation_a3_mha_kv8_validation.json) | `miglioramento · preliminary (#1 overall)` | Candidate main mod; decide params vs iso-param. |
-| `pilot_200_a4_ple_pre_norm` | `PLEInjection` pre-norm, 200-step pilot | Missing locally | 32,768,000 | Missing locally (eval `step=200`) | Missing locally | [5.217235580086708](../evaluate/output/pilot_200_a4_ple_pre_norm_validation.json) | `miglioramento · engineering pilot` | Pull Modal logs (incl. step-0 & RMS). |
-| `ablation_a4_ple_pre_norm` | **`PLEInjection` pre-norm (`146.5M` iso-param)** | 1337 | 2,999,910,400 (0 replays) | 2.01614 | 19.30 GiB / 418,375.08 final (470,090.98 S1) tok/s | [2.9980889037251472](../evaluate/output/ablation_a4_ple_pre_norm_validation.json) | `miglioramento · preliminary` | Extract per-layer RMS table. |
+| `pilot_200_a4_ple_pre_norm` | `PLEInjection` pre-norm, 200-step pilot | 1337 | 32,768,000 | 32,768,000 (no resumes) | H100 / 0.45474 | [5.217235580086708](../evaluate/output/pilot_200_a4_ple_pre_norm_validation.json) | `miglioramento · engineering pilot` | Step-0 CE `12.144058048725128`; layer RMS tables recovered. |
+| `ablation_a4_ple_pre_norm` | **`PLEInjection` pre-norm (`146.5M` iso-param)** | 1337 | 2,999,910,400 (0 replays) | 2.01614 | 19.30 GiB / 418,375.08 final (470,090.98 S1) tok/s | [2.9980889037251472](../evaluate/output/ablation_a4_ple_pre_norm_validation.json) | `miglioramento · preliminary` | Layer RMS available in the family proposal. |
 
 Additional historical attempts: `cooldown_sqrt` first launch failed before any logged update (`run fallita`).
 
@@ -148,7 +183,7 @@ Measured in [gpu_bench_cost_summary.json](../runs/gpu_bench_cost_summary.json) a
 | `track_a_rope100` | Full global RoPE fraction ablation | 1337 | 2,999,910,400 | Deferred unless reopening RoPE. |
 | `pilot_ple_scale_ple_dim` | Partial √64 PLE 200-step pilot | 1337 | 32,768,000 | Skipped (superseded by full `ablation_a2_ple_scale_ple_dim`). |
 | `ple_static_pilot_{none,d_model,ple_dim}` | Earlier 1,500-step PLE pilots | 1337 | 245,760,000 | Superseded / Deferred. |
-| `horizon_lr_pilot_{control,x1_5,x2_5,x4}` & `pilot_1500_horizon_lr_adamw_x4` | 1,500-step LR pilots | 1337 | 245,760,000 | Deferred / Skipped (`comparison.csv` showed 1,500-step pilots mis-rank LR). |
+| `pilot_1500_horizon_lr_adamw_x4` | 1,500-step AdamW-only pilot | 1337 | 245,760,000 | Deferred. The four measured joint LR pilots are listed in the [Horizon ledger](PROPOSAL_HORIZON_LR.md#recovered-1500-step-horizon-pilots). |
 | `local window 512` | Attention window 512 config in Git `29504a1` | — | — | Dropped (doubles local attention FLOPs; no run evidence). |
 
 ## Zero-shot comparison

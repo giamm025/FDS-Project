@@ -12,14 +12,14 @@
 - **GPU allocation and cost** — One **NVIDIA H100 80GB HBM3** per arm (`1.91754` h control, `1.89717` h joint 4×, `≥ 2.05302` h Muon-only 4×, `2.08744` h AdamW-only 4×, `1.97818` h Muon 2×). Approved course allocation, GPU UUIDs, prep cost, and billed USD remain **Missing**.
 - **Pilot, correctness and ablation** — [Peak LR tests](../tests/test_peak_lr.py) and [launcher tests](../tests/test_modal_peak_lr.py) passed for optimizer-group peaks, schedule, resume safety, and CLI forwarding. All four 2×2 factorial arms (`control`, `x4`, `muon_x4`, `adamw_x4`) plus the `ablation_a1_muon_2x` (`2×` Muon) intermediate ablation have now completed full 3B training and evaluation.
 - **Stopping and saving** — End at `18,310` updates and save `final_l3_mix.pt`. Preserve logs, checkpoints, and costs of all interrupted segments.
-- **Final evaluation and held-out plan** — All five full-budget checkpoints have reloaded frozen CE, position-bucket CE, and unlimited four-task zero-shot benchmarks in `evaluate/output/`. Note evaluator batch-size mismatch: the first three arms used `--batch-size 1`, whereas `horizon_lr_adamw_x4` and `ablation_a1_muon_2x` used `--batch-size 20` (control `bs=1` `3.008139048` matches its `bs=20` trainer log `3.008138970` to `< 1e-7` nats). Re-run `horizon_lr_control` at `--batch-size 20` for strict parity. Instructor-held-out evaluation is pending.
+- **Final evaluation and held-out plan** — All five full-budget checkpoints have reloaded frozen CE, position-bucket CE, and unlimited four-task zero-shot benchmarks in `evaluate/output/`. The Horizon control has matching batch-20 [standalone CE](../evaluate/recheck/horizon_lr_control_bs20_validation.json) and [position buckets](../evaluate/recheck/horizon_lr_control_bs20_position.json). Joint 4× and Muon-only 4× retain their archived batch-1 settings. Instructor-held-out evaluation is pending.
 - **Primary code revisions** — First peak-LR plan `018ab07107a2a0a8f9534713453bc9273e41ae78`; first three eval reports `cb4ddd13ecf18b981dd77624c44804b21b4fb3ad`; `adamw_x4` eval `9b85a28d1805fb608d51cdd008945c6f9ca6d177`; `ablation_a1_muon_2x` eval `8d656ee229aae53c47d4ac9f38c2513b16fbf9fe`. Exact training/resume checkouts and diffs are **Missing locally**.
-- **Risks and decision** — Complete 5-arm synthesis vs `horizon_lr_control` (`3.0081390477716923`):
+- **Risks and decision** — Complete 5-arm synthesis vs `horizon_lr_control` (`3.008138969540596`):
   1. `horizon_lr_adamw_x4` (`4×` AdamW / `1×` Muon): **2.9891551434993744** (Δ **−0.018984**) → `miglioramento · preliminary` (#1 iso-parameter `146.5M` recipe).
   2. `horizon_lr_x4` (`4×` AdamW / `4×` Muon): **2.9946908336132765** (Δ **−0.013448**) → `miglioramento · superseded by AdamW-only`.
   3. `ablation_a1_muon_2x` (`1×` AdamW / `2×` Muon): **3.0029511526226997** (Δ **−0.005188**) → `risultato inconclusivo` (small gain; avoids 4× Muon overshoot, confirming `2×` is milder than `4×` but much weaker than `4×` AdamW).
   4. `horizon_lr_muon_x4` (`1×` AdamW / `4×` Muon, with replay): **3.0191875733435154** (Δ **+0.011049**) → `peggioramento · falsified`.
-  Keep `--muon-lr 8e-4` as the Muon base and `--lr 2.4e-3` as the winning AdamW peak. Raw Modal logs for `horizon_lr_adamw_x4` and `ablation_a1_muon_2x`, `bs=20` control re-eval, and RTX 3090 confirmation remain pending.
+  Keep `--muon-lr 8e-4` as the Muon base and `--lr 2.4e-3` as the winning AdamW peak. AdamW-only raw logs and RTX 3090 confirmation remain pending.
 
 ## Training commands
 
@@ -37,19 +37,32 @@ modal run --detach modal_run.py --action eval --gpu H100 --run-name ablation_a1_
 
 ## Experiment ledger
 
-Raw `runs/horizon_lr_*/` and `runs/ablation_a1_muon_2x/` directories are **Missing locally** (retained on Modal `/vol/runs/`). Fields marked for the first three arms come from the `8a079d4` audit; CE, position buckets, benchmarks, and SHA256s come directly from `../evaluate/output/*.json`.
+Recovered local logs cover `horizon_lr_control`, `horizon_lr_x4`, `horizon_lr_muon_x4`, `ablation_a1_muon_2x` and the four 1,500-step Horizon pilots. AdamW-only raw logs and the historical Muon resume input are still pending. The Muon 4× first segment is observed through step 12,730 and resumes at step 12,000, preserving a lower bound of 119,603,200 replayed targets. The control completes 18,310 updates and logs final CE `3.008138969540596` at trainer microbatch 20. The recheck at batch 20 matches the trainer exactly at [3.008138969540596](../evaluate/recheck/horizon_lr_control_bs20_validation.json). The archived batch-1 CE is `3.0081390477716923`.
+
+### Recovered 1,500-step Horizon pilots
+
+All four started from random weights with seed `1337`, shared data fingerprint `0adf6e6a0e8716fab8a53c9afb8223aaaf94a6a80803cd501e3df60b13917f1b`, and logged 245,760,000 targets each without resumes on H100 80GB HBM3. CE is from the trainer. The times span each trainer start to completion and total **1.34149 GPU-h**.
+
+| Pilot | AdamW / Muon peak LR | Final CE | Trainer GPU-h | Peak allocated GiB |
+|---|---|---:|---:|---:|
+| `horizon_lr_pilot_control` | `0.0006 / 0.0008` | 3.587785393 | 0.33410 | 19.30 |
+| `horizon_lr_pilot_x1_5` | `0.0009 / 0.0012` | 3.513128921 | 0.30826 | 19.29 |
+| `horizon_lr_pilot_x2_5` | `0.0015 / 0.0020` | 3.464899465 | 0.34195 | 19.29 |
+| `horizon_lr_pilot_x4` | `0.0024 / 0.0032` | 3.445844010 | 0.35718 | 19.29 |
+
+### Full runs
 
 | Run | Change | Seed | Checkpoint targets | Actual exposures | GPU / logged GPU-hours | Peak GiB / final targets/s | Frozen CE (eval bs) | Status and next decision |
 |---|---|---:|---:|---|---|---|---:|---|
-| `horizon_lr_control` | 1× AdamW (`6e-4`) / 1× Muon (`8e-4`) | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 1.91754 | 19.29 / 423242.00 | [3.0081390477716923](../evaluate/output/horizon_lr_control_validation.json) (`bs=1`) | `risultato inconclusivo · control`. Re-score at `bs=20`. |
-| `horizon_lr_adamw_x4` | **4× AdamW (`2.4e-3`) / 1× Muon (`8e-4`)** | 1337 | 2,999,910,400 | 2,999,910,400 (0 replays) | H100 80GB HBM3 / 2.08744 | 19.29 / 430376.85 | [2.9891551434993744](../evaluate/output/horizon_lr_adamw_x4_validation.json) (`bs=20`) | `miglioramento · preliminary (#1 iso-param)`. Re-score control at `bs=20`. |
+| `horizon_lr_control` | 1× AdamW (`6e-4`) / 1× Muon (`8e-4`) | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 1.91754 | 19.29 / 423242.00 | [3.008138969540596](../evaluate/recheck/horizon_lr_control_bs20_validation.json) (`bs=20`) | `risultato inconclusivo · control`. |
+| `horizon_lr_adamw_x4` | **4× AdamW (`2.4e-3`) / 1× Muon (`8e-4`)** | 1337 | 2,999,910,400 | 2,999,910,400 (0 replays) | H100 80GB HBM3 / 2.08744 | 19.29 / 430376.85 | [2.9891551434993744](../evaluate/output/horizon_lr_adamw_x4_validation.json) (`bs=20`) | `miglioramento · preliminary (#1 iso-param)`. |
 | `horizon_lr_x4` | 4× AdamW (`2.4e-3`) / 4× Muon (`3.2e-3`) | 1337 | 2,999,910,400 | 2,999,910,400 | H100 80GB HBM3 / 1.89717 | 19.29 / 429348.84 | [2.9946908336132765](../evaluate/output/horizon_lr_x4_validation.json) (`bs=1`) | `miglioramento · superseded by AdamW-only`. |
 | `ablation_a1_muon_2x` | 1× AdamW (`6e-4`) / 2× Muon (`1.6e-3`) | 1337 | 2,999,910,400 | 2,999,910,400 (0 replays) | H100 80GB HBM3 / 1.97818 | 19.29 / 434767.50 | [3.0029511526226997](../evaluate/output/ablation_a1_muon_2x_validation.json) (`bs=20`) | `risultato inconclusivo`. Confirms `2×` Muon avoids `4×` overshoot. |
 | `horizon_lr_muon_x4` | 1× AdamW (`6e-4`) / 4× Muon (`3.2e-3`) | 1337 | 2,999,910,400 | ≥ 3,119,513,600 | H100 80GB HBM3 / ≥ 2.05302 | 19.29 / 423611.64 | [3.0191875733435154](../evaluate/output/horizon_lr_muon_x4_validation.json) (`bs=1`) | `peggioramento · replayed ablation`. Falsified; retain replay caveat. |
 
 | Run | Recorded corpus path | Initialization / interruption / resume | Final checkpoint SHA256 | Position buckets & Zero-shot evidence |
 |---|---|---|---|---|
-| `horizon_lr_control` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `743bb1e8f373120185ec2c61ab60e7eb501ee18ef1e14231f181fb9b01c153b1` | [Position](../evaluate/output/horizon_lr_control_position.json) · [Four tasks](../evaluate/output/horizon_lr_control_benchmarks.json) |
+| `horizon_lr_control` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `743bb1e8f373120185ec2c61ab60e7eb501ee18ef1e14231f181fb9b01c153b1` | [Position at batch 20](../evaluate/recheck/horizon_lr_control_bs20_position.json) · [Four tasks](../evaluate/output/horizon_lr_control_benchmarks.json) |
 | `horizon_lr_adamw_x4` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume (`step=0→18,310`). | `c223849c0d1862b7b9d4e6b0ba1e15b64e1a4482c8c1ba0d9141497bed6ab793` | [Position](../evaluate/output/horizon_lr_adamw_x4_position.json) · [Four tasks](../evaluate/output/horizon_lr_adamw_x4_benchmarks.json) |
 | `horizon_lr_x4` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume. | `5e2323910cbc83694f291af96f5ab4cefe6995f0ff7d6ba7be67860167ab42e4` | [Position](../evaluate/output/horizon_lr_x4_position.json) · [Four tasks](../evaluate/output/horizon_lr_x4_benchmarks.json) |
 | `ablation_a1_muon_2x` | `/vol/data/ultrafineweb_3b` | Scratch, zero inherited, no logged resume (`step=0→18,310`). | `79aaaf4d0718242bedf0da5ae792ff3ca650e45a0afdcddacad02ef432eda73d` | [Position](../evaluate/output/ablation_a1_muon_2x_position.json) · [Four tasks](../evaluate/output/ablation_a1_muon_2x_benchmarks.json) |
@@ -62,12 +75,8 @@ Raw `runs/horizon_lr_*/` and `runs/ablation_a1_muon_2x/` directories are **Missi
 | 0 | 0 | 12,730 | 4664.883 | ≥ 119,603,200 |
 | 12,000 | 1,966,080,000 | 18,310 | 2725.974 | None after completion |
 
-### Deferred 1,500-step pilots
+### Deferred AdamW-only pilot
 
 | Run | Configuration | Planned seed | Planned targets | Status and next decision |
 |---|---|---:|---|---|
-| `horizon_lr_pilot_control` | Horizon / Adam pilot, peaks 0.0006 / 0.0008 | 1337 | 245,760,000 | Deferred / Skipped (1,500-step LR pilots mis-rank Muon LR). |
-| `horizon_lr_pilot_x1_5` | Joint pilot, peaks 0.0009 / 0.0012 | 1337 | 245,760,000 | Deferred / Skipped. |
-| `horizon_lr_pilot_x2_5` | Joint pilot, peaks 0.0015 / 0.0020 | 1337 | 245,760,000 | Deferred / Skipped. |
-| `horizon_lr_pilot_x4` | Joint pilot, peaks 0.0024 / 0.0032 | 1337 | 245,760,000 | Deferred / Skipped (superseded by full `horizon_lr_x4`). |
 | `pilot_1500_horizon_lr_adamw_x4` | AdamW-only pilot, peaks 0.0024 / 0.0008 | 1337 | 245,760,000 | Deferred / Skipped (superseded by full `horizon_lr_adamw_x4`). |

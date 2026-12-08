@@ -1,6 +1,6 @@
 # MiniPLE Track A master proposal and experiment index
 
-**Full MHA has the lowest frozen validation CE in the downloaded screen** at **2.984171**, a **0.023968-nat** gain over the batch-20 Horizon control. It uses **155,343,376** parameters, up **6.04%** and within the course band. **4× AdamW with baseline Muon has the lowest CE at exactly 146,496,016 parameters** at **2.989155**, a **0.018984-nat** gain over the same control. Both completed the exact 3B budget with no logged replay on one H100. The team still needs to select one main modification and confirm that the instructor accepts the H100 evidence. [MHA proposal](PROPOSAL_MHA_KV8.md) · [AdamW proposal](PROPOSAL_ADAM.md) · [Remaining work](../MISSING_DATA.md)
+**Selected Track A result: 4× AdamW with baseline Muon.** The selected run reached **2.989155** frozen validation CE at **146,496,016** parameters, a **0.018984-nat** gain over the batch-20 Horizon control. The joint 4× ablation isolates the effect of restoring baseline Muon while AdamW stays fixed. Full MHA had the lowest screening CE (**2.984171**) and adds **6.04%** parameters. Both completed the exact 3B budget with no logged replay on one H100. Instructor acceptance of the H100 evidence remains open. [AdamW proposal](PROPOSAL_ADAM.md) · [MHA proposal](PROPOSAL_MHA_KV8.md) · [Remaining work](../MISSING_DATA.md)
 
 ## Team and common protocol
 
@@ -184,10 +184,10 @@ The downloaded standalone and the archived recheck differ by approximately **0.0
 
 ### Reproduce a selected result
 
-Run the following on an allocated Linux evaluator with the logged CUDA/BF16 environment. Use the clean training patch and command recovered for the selected run in the final submission. Choose its identifier for `run` and pair it with `horizon_lr_control`.
+Run the following on an allocated Linux evaluator with the logged CUDA/BF16 environment. Pair the selected AdamW-only run with `horizon_lr_control`. Exact historic launch evidence remains open. The local submission bundle is in `runs/track_a_submission/`.
 
 ```bash
-run=ablation_a3_mha_kv8  # use horizon_lr_adamw_x4 for the alternative
+run=horizon_lr_adamw_x4
 checkpoint="runs/$run/final_l3_mix.pt"
 mkdir -p evaluate/recheck
 sha256sum "$checkpoint"

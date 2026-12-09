@@ -3,16 +3,16 @@
 - **Team / authors** — [Track A team](PROPOSAL.md#team-and-common-protocol).
 - **Primary track** — A, scratch pretraining.
 - **Research question** — Does rotating 32 of 64 query/key dimensions in the six global attention layers lower final frozen CE, with gains concentrated at positions 256–2047?
-- **Hypothesis and mechanism** — Use interleaved relative rotations on the first 16 pairs in each global head, leaving the other half unrotated. Keep full 64-dimensional RoPE in the 12 local layers, a 256-token local window, the same six global layers and the learned sinks. Relative rotations may help position-sensitive matching while the remaining dimensions preserve unrotated matching. This mechanism is a MiniPLE hypothesis. [Su et al., arXiv:2104.09864v5](https://arxiv.org/abs/2104.09864v5) · [Barbero et al., arXiv:2410.06205v3](https://arxiv.org/abs/2410.06205v3)
+- **Hypothesis and mechanism** — Use interleaved relative rotations on the first 16 pairs in each global head, leaving the other half unrotated. Keep full 64-dimensional RoPE in the 12 local layers, a 256-token local window, the same six global layers and the learned sinks. Relative rotations may help position-sensitive matching while the remaining dimensions preserve unrotated matching. This mechanism is a MiniPLE hypothesis.
 - **Metric and falsification** — At 2,999,910,400 targets, compare frozen CE to an otherwise matched NoPE control. Δ ≤ −0.010 nats with consistent gain in positions 256–2047 supports the proposal. Δ ≥ +0.010 or absence of that bucket gain counts against it. Smaller differences are inconclusive. The bucket statistic is indexed by target position within the row and serves as a proxy for access to longer context.
 - **Control and treatment** — The downloaded H100 `baseline` is the NoPE control. The H100 `partial_rope50` treatment changes `--global-rope-fraction` from 0.0 to 0.5. Both logs share the corpus fingerprint, seed, batch geometry, FFN, PLE, optimizer, PR360/WSD and H100 class.
 - **Parameters / expected VRAM** — 146,496,016 total, trainable and deployed parameters, zero auxiliary parameters, and unchanged active use. Global rotary cosine/sine caches are nonlearned. The downloaded H100 candidate and control each peaked at 19.30 GiB allocated.
 - **Start / data / budget** — Both downloaded runs start from random weights at seed 1337 and log one complete segment through update 18,310. [Data provenance](PROPOSAL.md#data-provenance)
-- **GPU allocation and cost** — Both full runs used **one NVIDIA H100 80GB HBM3 GPU per run via Modal** (`modal_run.py`, persistent volumes `/vol/data/ultrafineweb_3b` and `/vol/runs`), maintaining single-GPU matched-hardware controls. Billing and offline preparation costs remain open.
+- **GPU allocation and cost** — Both full runs used **one NVIDIA H100 80GB HBM3 GPU per run via Modal** (`modal_run.py`, persistent volumes `/vol/data/ultrafineweb_3b` and `/vol/runs`), maintaining single-GPU matched-hardware controls.
 - **Pilot, correctness and ablation** — [Partial RoPE tests](../tests/test_partial_rope.py) passed for rotation dimensions, causality, cache consistency, gradients, resume guards and bucket aggregation. A 100% rotary arm would test the contribution of the unrotated subspace.
 - **Stopping and saving** — Full runs stop at 18,310 updates and save `final_l3_mix.pt`. Preserve failures, and use only a configuration-compatible resume if interrupted.
 - **Final evaluation and held-out plan** — Both H100 finals have batch-20 frozen CE, position buckets and unlimited zero-shot reports. Use their position comparison below. Instructor-held-out evaluation awaits the split.
-- **Primary code revisions** — Implementation `dd5182a9150bf8e84dc35d63458a761f137b08d1` and archived evaluation `609a31d5f33bee5022faea4b0220ff994b52b912`. Exact run revision is missing locally. [Implementation](../model.py) · [Position diagnostic](../evaluate/position_bucket_ce.py)
+- **Implementation and evaluation** — [Implementation](../model.py) · [Position diagnostic](../evaluate/position_bucket_ce.py)
 - **Risks and decision** — The H100 comparison is favorable on frozen CE and inconclusive under the 0.010-nat rule. Benchmark average is lower. The bucket comparison is a position diagnostic, with the largest benefit in the 256–511 range. The result remains exploratory.
 
 ## Experiment ledger
@@ -53,7 +53,7 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 
 ### Scope
 
-The H100 NoPE vs. 50% global RoPE comparison is complete. Defer `track_a_rope100`. [Remaining evidence and decisions](../MISSING_DATA.md)
+The H100 NoPE vs. 50% global RoPE comparison is complete. Defer `track_a_rope100`.
 
 ## Reproduction
 

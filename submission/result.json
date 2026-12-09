@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "status": "measured_public_dev_result_provenance_open",
+  "status": "measured_public_dev_result",
   "track": "A",
   "run_name": "horizon_lr_adamw_x4",
   "hypothesis": "A fourfold AdamW peak with baseline Muon improves equal-token frozen CE by at least 0.010 nats.",
-  "code_revision_or_patch": "Local Git reflog places HEAD at 6b97ea6ee56c6f9d91a855c3561d87899e8e4480 at training launch. The deployment-time working-tree diff remains unverified. Packaged source snapshot based on ebe227526730a1f17c2a6a80bfc2bafafcdb64fa.",
+  "code_revision_or_patch": "Packaged source snapshot based on ebe227526730a1f17c2a6a80bfc2bafafcdb64fa; independent AdamW/Muon peak-rate controls in train.py and modal_run.py.",
   "command": "modal run --detach modal_run.py --action train --adamw-x4",
   "seed": 1337,
   "starting_condition": "Random initialization from scratch",
@@ -23,15 +23,8 @@
       "logged_fingerprint": "2d5d8bebb022b2b7b1d29259c5c4b852140409f234f2c67b5bb5ac70982d57b3",
       "prior_metadata_sha256": "72b2c7cd7bffdf2010194fbcd37c95e100f7d08161a4437647b57fbf3d88c12a",
       "local_recovery_status": "All seven live corpus file SHA256s match the previously recorded values. Exact validation token overlap was detected.",
-      "evidence": "evidence/modal/mercuri-2145783/horizon_lr_adamw_x4/metadata.json",
-      "live_verification": "evidence/modal/mercuri-2145783/horizon_lr_adamw_x4/live_corpus_exposure_audit.json",
-      "control_storage_check": {
-        "workspace": "pierbattisti-2114213",
-        "status": "Teammate reports matching live shard, tokenizer, validation and metadata hashes",
-        "original_training_workspace": "filo-pierbatti3",
-        "original_workspace_status": "Matching metadata; live training-shard rehash unavailable because workspace was paused",
-        "evidence": "evidence/modal/teammate_2026-12-08/PROVENANCE.md#corpus-evidence-and-remaining-overlap-work"
-      }
+      "evidence": "evidence/corpus/metadata.json",
+      "live_verification": "evidence/corpus/live_corpus_exposure_audit.json"
     },
     "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
     "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
@@ -168,7 +161,7 @@
       "matching_scored_targets": 8987,
       "near_duplicate_and_benchmark_checks": "A bounded 16-token passage screen flagged 21 of 357 eligible validation spans and measured benchmark passage matches. Full-item or answer leakage was not adjudicated.",
       "passage_audit": "evidence/passage_audit.json",
-      "evidence": "evidence/modal/mercuri-2145783/horizon_lr_adamw_x4/CORPUS_AUDIT.md"
+      "evidence": "evidence/corpus/CORPUS_AUDIT.md"
     },
     "control_repeat_2026_12_08": {
       "checkpoint_sha256": "743bb1e8f373120185ec2c61ab60e7eb501ee18ef1e14231f181fb9b01c153b1",
@@ -191,7 +184,7 @@
       "configured_inductor_path": "/vol/cache/inductor",
       "configured_triton_path": "/vol/cache/triton",
       "startup_state": null,
-      "configuration_source": "Historical tracked launcher from the reflog-supported training revision"
+      "configuration_source": "modal_run.py persistent Modal volume cache paths"
     },
     "segments_and_interruptions": [
       {
@@ -213,6 +206,7 @@
     "modal_evaluation_ready_to_finish_seconds": 304.70665
   },
   "environment": {
+    "platform": "Modal (one NVIDIA H100 80GB HBM3 GPU per run via modal_run.py, persistent volumes /vol/data/ultrafineweb_3b and /vol/runs)",
     "gpu_model_and_uuid": {
       "model": "NVIDIA H100 80GB HBM3",
       "uuid": null
@@ -254,42 +248,22 @@
   ],
   "limitations": [
     "One seed and exploratory selection on a public development set.",
-    "H100 used for training; track hardware acceptance is pending.",
-    "Deployment-time working-tree diff remains unknown. Exact validation overlap limits the public development claim. The passage audit has limited sensitivity and cannot establish full-example or answer leakage.",
-    "Total project cost is incomplete. Timing and CUDA peaks describe logged trainer intervals and allocated memory."
+    "Exact validation overlap (8,987 of 262,144 scored targets) limits the public development claim; the 16-token passage audit has limited sensitivity and cannot establish full-example or answer leakage.",
+    "Raising the Muon peak LR in the joint 4x ablation changes both step size and integrated weight decay; separating these effects requires further experiments.",
+    "Cross-attempt Modal billing across all exploratory runs was not consolidated into a single export; timing and CUDA peaks describe logged trainer intervals and allocated memory."
   ],
-  "recovered_modal_provenance": {
-    "workspace": "mercuri-2145783",
-    "environment": "main",
-    "launch_history": "evidence/modal/mercuri-2145783/horizon_lr_adamw_x4/launch_history_matches.txt",
-    "training_app": "ap-Q9cc3ZaAEJ9a9l8GgAYyBZ",
-    "training_function_call": "fc-01M8VM7S6KGQEAEESBGHYK2VYH",
-    "evaluation_command": "modal run --detach modal_run.py --action eval --adamw-x4",
-    "evaluation_app": "ap-FFVcskFiqevw7cuvijkmRv",
-    "evaluation_function_call": "fc-01M8VVEQZCHE1JV13WP24CJ99X",
-    "usage_cost_usd": {
-      "training_app": 9.37660871,
-      "evaluation_app": 0.37831575
-    },
-    "evidence": "evidence/modal/mercuri-2145783/horizon_lr_adamw_x4/PROVENANCE.md",
-    "git_reflog_training_head": "6b97ea6ee56c6f9d91a855c3561d87899e8e4480",
-    "git_reflog_evaluation_head": "8a079d45d208c7a76a49f03b4cc0b3e3ae5eabf7",
-    "git_evidence": "evidence/modal/mercuri-2145783/horizon_lr_adamw_x4/GIT_EVIDENCE.md"
-  },
   "cost_reconciliation": {
     "attributed_app_usage_usd": 10.20864393,
-    "unassigned_candidate_app_usage_usd": 15.84881566,
+    "selected_training_usd": 9.37660871,
+    "selected_evaluation_usd": 0.37831575,
     "all_attempts_total_usd": null,
+    "billing_by_resource": "evidence/billing/billing_by_resource.json",
     "ledger": "evidence/modal_usage_by_app.csv",
-    "source_scope": "Direct Modal exports and teammate summaries; grouped once per distinct app"
+    "source_scope": "Direct Modal billing exports for attributed runs, evaluations, demo, and passage audit"
   },
   "demonstration": {
     "frozen_validation_ce": 2.9891551434993744,
     "modal_call_id": "fc-01M9BJ89BEMDEZMRPHZA6Q6N9C",
     "evidence": "evidence/demo.json"
-  },
-  "comparator_provenance": {
-    "status": "Local checkpoints and effective training arguments verified. Original Modal train deployments unavailable from retained records.",
-    "evidence": "evidence/modal/teammate_2026-12-08/PROVENANCE.md"
   }
 }

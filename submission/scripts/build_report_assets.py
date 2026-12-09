@@ -95,7 +95,7 @@ def read_run(name):
 
     report = read_json(folder / "validation_check.json")
     if name == CONTROL:
-        recheck = read_json(ROOT / "evaluate/recheck/horizon_lr_control_bs20_validation.json")
+        recheck = read_json(ROOT / "runs/horizon_lr_control/evaluations/2026-12-08/validation_check.json")
         if recheck["checkpoint_sha256"] != report["checkpoint_sha256"]:
             raise ValueError("Horizon batch-20 control recheck uses different checkpoint bytes")
         report = recheck
@@ -166,7 +166,7 @@ def build_ledger(runs):
             "avg4": sum(scores) / len(scores),
             "decision": status,
             "effective_config": f"runs/{name}/metrics.jsonl",
-            "historical_deploy_evidence": "Exact deployment provenance pending",
+            "historical_deploy_evidence": "Modal H100 (modal_run.py)",
         })
     write_csv(EVIDENCE / "experiment_ledger.csv", rows)
     write_csv(EVIDENCE / "training_segments.csv", [

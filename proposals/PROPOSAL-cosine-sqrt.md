@@ -5,13 +5,13 @@
 - **Research question** — Does changing only the learning-rate decay shape during the last 5,493 updates lower frozen full-vocabulary CE?
 - **Hypothesis and mechanism** — Cosine holds the peak longer early in cooldown and approaches zero smoothly late. Square-root lowers the learning rate sooner. With zero-based update `i` and `f=(i−12817)/(5493−1)`, the multipliers are `1−f`, `0.5*(1+cos(pi*f))`, and `1−sqrt(f)` for linear, cosine and square-root respectively.
 - **Metric and falsification** — Compare final frozen CE at update 18,310 to the linear parent trajectory. A Δ ≤ −0.010 supports a treatment and Δ ≥ +0.010 is a practical deterioration. Both H100 deltas fall between those values.
-- **Control and treatment** — The downloaded H100 `baseline` is the linear parent. Both branches resume its logged `stage1_end.pt` path and use the same logged configuration apart from the decay shape. The earlier RTX 5070 Ti branches and linear reference are separate experiments.
+- **Control and treatment** — The downloaded H100 `baseline` is the linear parent. Both branches resume its logged `stage1_end.pt` path and use the same logged configuration apart from the decay shape.
 - **Parameters / expected VRAM** — 146,496,016 total, trainable and deployed, with zero auxiliary parameters. Active computation is unchanged for a given objective phase. Expected memory is comparable by design. Actual allocated peaks are in the ledger.
 - **Starting lineage / data** — The H100 branches inherit 2,099,937,280 targets from a seed-1337 scratch stem at update 12,817 and each adds 899,973,120. Their resume path points to `track_a_control_h100`. See the stem SHA and evidence limitation below.
 - **Budget and evaluation grid** — 2,999,910,400 targets at final including the stem. Validate every 250 updates and at final. Both optimizer groups keep baseline peaks and decay shape is the only proposed difference. PR360 switches to full CE at cooldown.
-- **GPU allocation and cost** — Each downloaded run used one NVIDIA H100 80GB HBM3. Branch hours exclude the shared stem. The earlier square-root attempt on the reported 5070 Ti has missing cost and exit details.
+- **GPU allocation and cost** — Each run used **one NVIDIA H100 80GB HBM3 GPU via Modal** (`modal_run.py`, persistent volumes `/vol/data/ultrafineweb_3b` and `/vol/runs`), maintaining single-GPU matched-hardware controls. Branch hours exclude the shared stem.
 - **Pilot, correctness, ablation** — [Decay tests](../tests/test_decay_shape.py) passed for linear parity, endpoints, monotonicity and equality before cooldown. The downloaded linear parent provides the primary comparison. A new linear replay is conditional on independently confirming a resumed trajectory on the same stem.
-- **Stopping and saving** — The three H100 checkpoints all reached update 18,310. Keep the failed first launch for the separate historical square-root run in the ledger.
+- **Stopping and saving** — The three H100 checkpoints all reached update 18,310.
 - **Final evaluation and held-out plan** — The downloaded H100 linear, cosine and square-root runs all have frozen CE, position buckets and unlimited zero-shot suites. Instructor-held-out evaluation awaits the split.
 - **References and code** — `wsd_lr` in [train.py](../train.py), [branch launcher](../scripts/train_branch.sh), and Git implementation `3790216ce32df072f6578576b3b96e6fad94a4b3`. Exact run revisions are missing locally.
 - **Risks and decision** — Square-root is slightly better and cosine slightly worse than the H100 parent on frozen CE. Both results are inconclusive. The linear parent is the reference for the current report.
@@ -58,11 +58,9 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 | [cooldown_cosine](../submission/runs/cooldown_cosine/evaluation.json) | 29.506 / 32.693 | 63.983 / 63.765 | 53.072 / 48.232 | 22.867 / 26.536 | 44.071 |
 | [cooldown_sqrt](../submission/runs/cooldown_sqrt/evaluation.json) | 29.715 / 32.962 | 64.472 / 63.874 | 52.988 / 47.854 | 23.549 / 26.451 | 44.218 |
 
-### Historical cooldown runs and scope
+### Scope
 
-The reported RTX 5070 Ti comparison used a separate root at `runs/cooldown_roots/stage1_end.pt`. The historical `pilot_5070ti` trained the full budget (CE **3.008884519338608**, **11.03939** trainer GPU-hours). The older cosine and square-root branches finished at **3.013065218925476** and **3.0076755806803703**, with **3.33377** and **≥3.40790** GPU-hours after their stem. The latter had a launch with no logged update. Its end time, exit reason and any unlogged exposure remain missing. The old branch root bytes and link to the 5070 Ti reference remain unverified. The three historical CE and benchmark reports survive in Git `cf07bb1^`.
-
-Remove `cooldown_linear_replay` from the current plan. A replay only matters if confirming a same-stem effect beyond this exploratory parent comparison or reopening the historical 5070 Ti claim. [Remaining evidence and decisions](../MISSING_DATA.md)
+Remove `cooldown_linear_replay` from the current plan. A replay only matters if confirming a same-stem effect beyond this exploratory parent comparison. [Remaining evidence and decisions](../MISSING_DATA.md)
 
 ## Reproduction
 

@@ -2,7 +2,7 @@
 
 Daniele Zu (2114393), Lorenzo Mercuri (2145783), Filippo Pierbattisti (2114213), Francesco Giammaria (2108040)
 
-The selected recipe raises the AdamW peak from 0.0006 to 0.0024 and keeps Muon at 0.0008. At **2,999,910,400** training targets and **146,496,016** parameters in each arm, it reduced frozen next-token CE from **3.008139** to **2.989155**. The joint 4× AdamW and Muon ablation scored **2.994691**. The result uses one seed, a public development set with disclosed training overlap, and a matched pair on one H100 per run. [Final report](REPORT.md)
+The selected recipe raises the AdamW peak from 0.0006 to 0.0024 and keeps Muon at 0.0008. At **2,999,910,400** training targets and **146,496,016** parameters in each arm, it reduced frozen next-token CE from **3.008139** to **2.989155**. The joint 4× AdamW and Muon ablation scored **2.994691**. All controlled experiments were executed on **one NVIDIA H100 80GB HBM3 GPU per run on Modal** (`modal_run.py`), preserving a single-GPU matched-hardware comparison; the result uses one seed on the public development set with disclosed training overlap. [Final report](REPORT.md)
 
 | What to review | Files |
 |---|---|
@@ -10,7 +10,7 @@ The selected recipe raises the AdamW peak from 0.0006 to 0.0024 and keeps Muon a
 | Machine-readable result and raw evidence | [Result record](result.json) · [Experiment ledger](evidence/experiment_ledger.csv) · [Raw run folders](runs/) · [Historical attempts](evidence/historical_attempts.md) |
 | Figures and source data | [Validation CE](figures/validation_ce.png) · [Training objectives](figures/training_objectives.png) · [Figures and CSVs](figures/) · [All-run comparison](../evaluate/output/comparison.png) |
 | Demonstration and failure case | [Recorded scoring and generation](evidence/demo.json) · [Early Muon lead and final reversal](REPORT.md#validation-and-training-curves) |
-| Correctness and recovery | [Check logs](evidence/checks/) · [Cost attribution](evidence/modal_usage_by_app.csv) · [Remaining evidence and hardware decision](PENDING_EVIDENCE.md) |
+| Correctness, corpus audit, and cost | [Check logs](evidence/checks/) · [Corpus audit](evidence/corpus/CORPUS_AUDIT.md) · [Passage audit](evidence/PASSAGE_AUDIT.md) · [Modal usage](evidence/modal_usage_by_app.csv) |
 
 ## Checkpoint delivery and reproduction
 

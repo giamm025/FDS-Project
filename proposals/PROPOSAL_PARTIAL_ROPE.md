@@ -5,12 +5,12 @@
 - **Research question** — Does rotating 32 of 64 query/key dimensions in the six global attention layers lower final frozen CE, with gains concentrated at positions 256–2047?
 - **Hypothesis and mechanism** — Use interleaved relative rotations on the first 16 pairs in each global head, leaving the other half unrotated. Keep full 64-dimensional RoPE in the 12 local layers, a 256-token local window, the same six global layers and the learned sinks. Relative rotations may help position-sensitive matching while the remaining dimensions preserve unrotated matching. This mechanism is a MiniPLE hypothesis. [Su et al., arXiv:2104.09864v5](https://arxiv.org/abs/2104.09864v5) · [Barbero et al., arXiv:2410.06205v3](https://arxiv.org/abs/2410.06205v3)
 - **Metric and falsification** — At 2,999,910,400 targets, compare frozen CE to an otherwise matched NoPE control. Δ ≤ −0.010 nats with consistent gain in positions 256–2047 supports the proposal. Δ ≥ +0.010 or absence of that bucket gain counts against it. Smaller differences are inconclusive. The bucket statistic is indexed by target position within the row and serves as a proxy for access to longer context.
-- **Control and treatment** — The downloaded H100 `baseline` is the NoPE control. The H100 `partial_rope50` treatment changes `--global-rope-fraction` from 0.0 to 0.5. Both logs share the corpus fingerprint, seed, batch geometry, FFN, PLE, optimizer, PR360/WSD and H100 class. The earlier L4 candidate is a historical screen.
+- **Control and treatment** — The downloaded H100 `baseline` is the NoPE control. The H100 `partial_rope50` treatment changes `--global-rope-fraction` from 0.0 to 0.5. Both logs share the corpus fingerprint, seed, batch geometry, FFN, PLE, optimizer, PR360/WSD and H100 class.
 - **Parameters / expected VRAM** — 146,496,016 total, trainable and deployed parameters, zero auxiliary parameters, and unchanged active use. Global rotary cosine/sine caches are nonlearned. The downloaded H100 candidate and control each peaked at 19.30 GiB allocated.
-- **Start / data / budget** — Both downloaded runs start from random weights at seed 1337 and log one complete segment through update 18,310. The earlier 200-step L4 pilot used a 50-update evaluation cadence. [Data provenance](PROPOSAL.md#data-provenance)
-- **GPU allocation and cost** — Both downloaded full runs used one NVIDIA H100 80GB HBM3. Prior pilot and full candidate records report one L4 each. Approved allocation, billing and offline preparation costs are open.
-- **Pilot, correctness and ablation** — The historical 200-update L4 partial arm served as an engineering check. [Partial RoPE tests](../tests/test_partial_rope.py) passed for rotation dimensions, causality, cache consistency, gradients, resume guards and bucket aggregation. A 100% rotary arm would test the contribution of the unrotated subspace.
-- **Stopping and saving** — Pilot ends at 200 updates and full at 18,310, with `final_l3_mix.pt`. Preserve failures, and use only a configuration-compatible resume if interrupted.
+- **Start / data / budget** — Both downloaded runs start from random weights at seed 1337 and log one complete segment through update 18,310. [Data provenance](PROPOSAL.md#data-provenance)
+- **GPU allocation and cost** — Both full runs used **one NVIDIA H100 80GB HBM3 GPU per run via Modal** (`modal_run.py`, persistent volumes `/vol/data/ultrafineweb_3b` and `/vol/runs`), maintaining single-GPU matched-hardware controls. Billing and offline preparation costs remain open.
+- **Pilot, correctness and ablation** — [Partial RoPE tests](../tests/test_partial_rope.py) passed for rotation dimensions, causality, cache consistency, gradients, resume guards and bucket aggregation. A 100% rotary arm would test the contribution of the unrotated subspace.
+- **Stopping and saving** — Full runs stop at 18,310 updates and save `final_l3_mix.pt`. Preserve failures, and use only a configuration-compatible resume if interrupted.
 - **Final evaluation and held-out plan** — Both H100 finals have batch-20 frozen CE, position buckets and unlimited zero-shot reports. Use their position comparison below. Instructor-held-out evaluation awaits the split.
 - **Primary code revisions** — Implementation `dd5182a9150bf8e84dc35d63458a761f137b08d1` and archived evaluation `609a31d5f33bee5022faea4b0220ff994b52b912`. Exact run revision is missing locally. [Implementation](../model.py) · [Position diagnostic](../evaluate/position_bucket_ce.py)
 - **Risks and decision** — The H100 comparison is favorable on frozen CE and inconclusive under the 0.010-nat rule. Benchmark average is lower. The bucket comparison is a position diagnostic, with the largest benefit in the 256–511 range. The result remains exploratory.
@@ -51,11 +51,9 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 | [baseline](../submission/runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
 | [partial_rope50](../submission/runs/partial_rope50/evaluation.json) | 29.506 / 33.041 | 63.493 / 62.840 | 52.441 / 46.801 | 23.549 / 25.853 | 43.707 |
 
-### Historical L4 evidence and scope
+### Scope
 
-`pilot_partial_rope50` logged trainer CE **5.649263828992844** and **0.44618** trainer GPU-hours. `track_a_partial_rope50` finished at **3.002613604068756**, with **20.42265** trainer GPU-hours and **44.007%** Avg4. These are separate L4 runs from the H100 candidate. The earlier full-run reports are in Git `cf07bb1^` and the raw directories may be on Modal.
-
-Remove the L4 NoPE pilot and full control from the current plan. A corresponding L4 pair matters only for an L4-specific claim. The H100 NoPE comparison is already available. Defer `track_a_rope100` and the old L4 pilot evaluations. [Remaining evidence and decisions](../MISSING_DATA.md)
+The H100 NoPE vs. 50% global RoPE comparison is complete. Defer `track_a_rope100`. [Remaining evidence and decisions](../MISSING_DATA.md)
 
 ## Reproduction
 

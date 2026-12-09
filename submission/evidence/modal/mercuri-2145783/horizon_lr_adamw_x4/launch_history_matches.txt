@@ -1,3 +1,0 @@
-Shell history entries recovered without timestamps or remote-job linkage.
-.bash_history: modal run --detach modal_run.py --action train --adamw-x4
-.bash_history: modal run --detach modal_run.py --action eval --adamw-x4

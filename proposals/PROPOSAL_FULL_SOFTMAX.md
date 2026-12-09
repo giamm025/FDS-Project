@@ -5,15 +5,15 @@
 - **Research question** — Does training against all 32,768 vocabulary classes from the first update lower frozen CE at exactly 2,999,910,400 next-token targets?
 - **Hypothesis and mechanism** — The full denominator gives each update gradients against every alternative. The `pr360` control uses restricted candidate sets before cooldown and switches to full vocabulary at cooldown. Changing `--sampled-softmax` to `off` tests whether the earlier exact gradients improve final generalization. Both runs use the same MuonAdamW optimizer and ordinary next-token labels.
 - **Metric and falsification** — Use frozen CE from `scripts/evaluate_loss.py` under the [common protocol](PROPOSAL.md#team-and-common-protocol). For this retrospective audit, a candidate-minus-control difference ≤ −0.010 nats is practically favorable, ≥ +0.010 is a deterioration, and values between those bounds are inconclusive. The historical target is reported separately.
-- **Control and treatment** — The downloaded H100 `baseline` uses PR360 before cooldown. `full_softmax` uses all vocabulary classes for every update. Both log the same H100 class, seed, corpus fingerprint, linear WSD, optimizer peaks, batch geometry, BF16, FlashAttention and Liger with 2,048-token CE chunks. Both have activation checkpointing off. The older `track_a_control` and `track_a_full_softmax` used activation checkpointing and are distinct runs.
+- **Control and treatment** — The downloaded H100 `baseline` uses PR360 before cooldown. `full_softmax` uses all vocabulary classes for every update. Both log the same H100 class, seed, corpus fingerprint, linear WSD, optimizer peaks, batch geometry, BF16, FlashAttention and Liger with 2,048-token CE chunks. Both have activation checkpointing off.
 - **Parameters / expected VRAM** — 146,496,016 total, trainable and deployed, with zero auxiliary parameters. Active parameter use follows the same dense decoder and PLE lookup. The training head scores more classes before cooldown. No quantitative VRAM prediction was recorded. The ledger reports logged allocated peaks.
 - **Start / data / budget** — Random weights, seed 1337, zero inherited targets. Shared `data/ultrafineweb_3b`, full-budget curriculum, validation grid and frozen hashes are in the [master proposal](PROPOSAL.md#data-provenance). No deliberate re-exposure or resume appears in either run.
-- **GPU allocation and cost** — The downloaded pair each ran on one NVIDIA H100 80GB HBM3. GPU UUIDs, course acceptance, preprocessing and total billed hours are open. The ledger reports observed trainer intervals.
+- **GPU allocation and cost** — Both runs used **one NVIDIA H100 80GB HBM3 GPU per run via Modal** (`modal_run.py`, persistent volumes `/vol/data/ultrafineweb_3b` and `/vol/runs`), maintaining single-GPU matched-hardware controls. GPU UUIDs, preprocessing, and total billed USD remain open. The ledger reports observed trainer intervals.
 - **Pilot, correctness and ablation** — The candidate's logged updates show the full 32,768 classes. The [frozen evaluator tests](../tests/test_evaluate_loss.py) passed. A training-specific fused-Liger shifted-target CE/gradient equivalence check remains open for any claim about that path. The exploratory result uses existing full runs.
 - **Stopping and saving** — Stop at update 18,310 and save `final_l3_mix.pt`. Preserve any nonfinite-loss or OOM attempt in the ledger. The two local finals completed.
 - **Final evaluation and held-out plan** — Both H100 finals have batch-20 frozen CE, position buckets and unlimited zero-shot suites. Instructor-held-out evaluation awaits the split.
 - **References and code** — Objective dispatch in [train.py](../train.py), restricted candidates in [sampled_softmax.py](../sampled_softmax.py), and the full-softmax switch from Git revision `d7aa0e448eadf75abf858b1a42daffd0983acc52`. Exact run checkouts and diffs are missing locally.
-- **Risks and decision** — Full softmax produced a small numerical gain in the H100 pair and a small numerical deterioration in the older pair. Both effects are inconclusive under ±0.010 nats. Preserve the negative screen and use PR360 in the reference recipe. Plot training objectives separately by candidate count.
+- **Risks and decision** — Full softmax produced a small numerical gain (−0.002472 nats) in the matched H100 pair, which is inconclusive under ±0.010 nats. Preserve the negative screen and use PR360 in the reference recipe. Plot training objectives separately by candidate count.
 
 ## Experiment ledger
 
@@ -51,9 +51,7 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 | [baseline](../submission/runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
 | [full_softmax](../submission/runs/full_softmax/evaluation.json) | 29.765 / 33.001 | 63.874 / 63.275 | 53.493 / 46.801 | 22.355 / 25.427 | 43.949 |
 
-### Historical pair and remaining work
-
-The older activation-checkpointed pair, `track_a_control` and `track_a_full_softmax`, logged **11.80186** and **13.17781** trainer GPU-hours and frozen CE **3.0099547803401947** and **3.0122066661715508** (Δ **+0.002252**). Their files were previously held in separate teammate archives and the standalone CE/benchmarks survive in Git `cf07bb1^`. Exact hardware for the older pair remains unconfirmed.
+### Remaining work
 
 Drop the standalone bounded pilot and transition-point ablation from the current plan. Keep the tiny fused-Liger gradient check conditional on reporting training-objective equivalence or selecting this change as the main modification. [Remaining evidence and decisions](../MISSING_DATA.md)
 

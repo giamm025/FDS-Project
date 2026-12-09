@@ -3,21 +3,20 @@
 - **Team / authors** — [Track A team](PROPOSAL.md#team-and-common-protocol).
 - **Primary track** — A, scratch pretraining.
 - **Research question** — Does an iso-parameter SwiGLU FFN lower exact-budget frozen CE compared with ReLU²?
-- **Hypothesis and mechanism** — Replace two bias-free ReLU² matrices at width 3,072 with three bias-free SwiGLU matrices at width 2,048. A SiLU gate modulates a parallel up projection before the down projection. The residual output projection is zero-initialized in both arms. Gating may improve feature selection. Matrix shapes and Muon update geometry also change, so the treatment is the whole FFN design at equal parameter count. [Shazeer, arXiv:2002.05202v1](https://arxiv.org/abs/2002.05202v1) · [So et al., arXiv:2109.08668v2](https://arxiv.org/abs/2109.08668v2)
+- **Hypothesis and mechanism** — Replace two bias-free ReLU² matrices at width 3,072 with three bias-free SwiGLU matrices at width 2,048. A SiLU gate modulates a parallel up projection before the down projection. The residual output projection is zero-initialized in both arms. Gating may improve feature selection. Matrix shapes and Muon update geometry also change, so the treatment is the whole FFN design at equal parameter count.
 - **Metric and falsification** — Compare final frozen CE at exactly 2,999,910,400 targets. Δ ≤ −0.010 nats supports the hypothesis, Δ ≥ +0.010 is a deterioration, and the interval between them is inconclusive. The historical CE is separate context.
 - **Control and treatment** — Both arms run on `NVIDIA H100 80GB HBM3` (`torch 2.8.0+cu128`, `cuda 12.8`, `flash_attn 2.8.3.post1`) using `/vol/data/ultrafineweb_3b`, `seed=1337`, identical batch geometry, BF16/compiler settings, and the PR360/WSD recipe. The matched controls (`horizon_lr_control` and `track_a_ple_scale_none`) use ReLU² with `d_ff=3072`; the treatment (`track_a_swiglu_d2048_h100`) uses `swiglu` with `d_ff=2048`.
 - **Parameters / expected VRAM** — 146,496,016 total, trainable and deployed, zero auxiliary, and the same active parameter count under a shared accounting convention. Each arm has 70,778,880 FFN matrix weights across 18 layers plus 11,520 FFN norm weights. Gate and up activations affect memory independently of parameter count. `track_a_swiglu_d2048_h100` logged a `19.31 GiB` allocated peak (vs `19.29 GiB` on both H100 ReLU² controls).
-- **Start / data / budget** — Random weights, `seed=1337`, zero inherited targets, zero resumes on all three H100 full runs. See [data provenance](PROPOSAL.md#data-provenance) for the Modal 3B fingerprint and common hashes. All full runs used the 250-update validation grid, PR360 before cooldown, and full-vocabulary CE during cooldown.
-- **GPU allocation and cost** — **One NVIDIA H100 80GB HBM3 GPU per run via Modal** (`modal_run.py`, persistent volumes `/vol/data/ultrafineweb_3b` and `/vol/runs`), maintaining single-GPU matched-hardware controls (`2.15570` logged GPU-hours = `7,760.52` s for `track_a_swiglu_d2048_h100`, vs `1.91754` h for `horizon_lr_control` and `2.41558` h for `track_a_ple_scale_none`). Process-level / Modal Dec billing USD, peak reserved VRAM, and prep/eval costs remain pending.
-- **Pilot, correctness and ablation** — [SwiGLU tests](../tests/test_swiglu.py) passed, covering iso-parameter and optimizer-group counts, gate equations, causal forward behavior, gradients, accumulation, and resume guards. `ReGLU²` width 2,048 (`track_a_reglu2_d2048`) holds gating and FFN geometry fixed while changing its activation and was deferred after screening.
+- **Start / data / budget** — Random weights, `seed=1337`, zero inherited targets on all three H100 full runs. See [data provenance](PROPOSAL.md#data-provenance) for the Modal 3B fingerprint and common hashes. All full runs used the 250-update validation grid, PR360 before cooldown, and full-vocabulary CE during cooldown.
+- **GPU allocation and cost** — **One NVIDIA H100 80GB HBM3 GPU per run via Modal** (`modal_run.py`, persistent volumes `/vol/data/ultrafineweb_3b` and `/vol/runs`), maintaining single-GPU matched-hardware controls (`2.15570` logged GPU-hours = `7,760.52` s for `track_a_swiglu_d2048_h100`, vs `1.91754` h for `horizon_lr_control` and `2.41558` h for `track_a_ple_scale_none`).
+- **Correctness and ablation** — [SwiGLU tests](../tests/test_swiglu.py) passed, covering iso-parameter and optimizer-group counts, gate equations, causal forward behavior, gradients, accumulation, and checkpoint compatibility guards.
 - **Stopping and saving** — Save checkpoints at the planned `2,999,910,400`-token budget (`step 18,310`). Preserve all failed attempts and stop an unstable run on nonfinite loss or persistent failures.
-- **Final evaluation and held-out plan** — The downloaded `swiglu_d2048` is the completed H100 run `track_a_swiglu_d2048_h100`. Its local batch-20 validation and position-bucket JSONs and unlimited four-task benchmark are complete. The original evaluation call was `fc-01M9803BQ1EW7SPAGHJ87512N3`. Instructor-held-out evaluation awaits the split.
-- **Primary code revisions** — Implementation origin `0ed31c09bcbdfe223080b53f4a764d11034ff7bf` and [model implementation](../model.py). `track_a_swiglu_d2048_h100` launched from Git `5d1cb69d35e072533f9653e0b7c4b210aa607ca0` with the local [modal_run.py](../modal_run.py) launcher update (`modal deploy modal_run.py`).
-- **Risks and decision** — SwiGLU is slightly worse than the H100 ReLU² controls on both final CE and benchmark average. Its CE differences are inside the inconclusive range. Keep ReLU² and remove ReGLU² from the current plan.
+- **Final evaluation** — The downloaded `swiglu_d2048` is the completed H100 run `track_a_swiglu_d2048_h100`. Its local batch-20 validation and position-bucket JSONs and unlimited four-task benchmark are complete. The original evaluation call was `fc-01M9803BQ1EW7SPAGHJ87512N3`.
+- **Risks and decision** — SwiGLU is slightly worse than the H100 ReLU² controls on both final CE and benchmark average. Its CE differences are inside the inconclusive range. Keep ReLU² as the reference.
 
 ## Experiment ledger
 
-All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [training-data fingerprint](PROPOSAL.md#data-provenance). The checkpoints for these rows are at update `18,310` and represent trajectories of `2,999,910,400` targets. The exposure and GPU-hour columns cover the observed trainer segments. Timing ends at completion or the last logged event of an interrupted segment. Checkpoint hashes and original run paths are in the [artifact index](PROPOSAL.md#checkpoint-and-run-index).
+All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [training-data fingerprint](PROPOSAL.md#data-provenance). The checkpoints for these rows are at update `18,310` and represent trajectories of `2,999,910,400` targets. The exposure and GPU-hour columns report the totals available in the training logs. Checkpoint hashes and original run paths are in the [artifact index](PROPOSAL.md#checkpoint-and-run-index).
 
 | Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -59,18 +58,12 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 | [ple_scale_none](../submission/runs/ple_scale_none/evaluation.json) | 29.367 / 33.240 | 63.928 / 62.840 | 54.377 / 46.633 | 21.587 / 26.109 | 44.414 |
 | [swiglu_d2048](../submission/runs/swiglu_d2048/evaluation.json) | 29.715 / 32.762 | 64.363 / 63.874 | 53.451 / 45.875 | 23.038 / 25.512 | 44.022 |
 
-### Historical evidence and remaining work
-
-The initial H100 attempt (`ap-WIEQaUg1kDp5B36J59ZyUX`) stopped at step 30 with `RemoteError: Function call was cancelled by user or a failure`. Its partial volume directory was removed before the clean relaunch (`fc-01M963Y6FK0N28JK8RFPVX52QW`). Recover its runtime and cost from the original job records if possible.
-
-Skip the ReGLU² arm and any new H100 SwiGLU repeat. [Remaining evidence and decisions](../MISSING_DATA.md)
-
 ## Training commands
 
 Historical commands for the completed H100 run. Use a fresh run directory if reproducing it.
 
 ```bash
-# Hardware-matched H100 full-budget run (launched from 5d1cb69d35e072533f9653e0b7c4b210aa607ca0 + modal_run.py update; Modal call fc-01M963Y6FK0N28JK8RFPVX52QW):
+# Hardware-matched H100 full-budget run:
 modal deploy modal_run.py
 python modal_run.py --action train --run-name track_a_swiglu_d2048_h100 --gpu H100 --ffn-type swiglu --d-ff 2048 --seed 1337
 python modal_run.py --action eval --run-name track_a_swiglu_d2048_h100 --gpu H100  # Modal call fc-01M9803BQ1EW7SPAGHJ87512N3

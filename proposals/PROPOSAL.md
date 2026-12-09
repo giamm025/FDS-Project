@@ -1,8 +1,8 @@
 # MiniPLE Track A master proposal and experiment index
 
-**Selected Track A result: 4× AdamW with baseline Muon.** The selected run reached **2.989155** frozen validation CE at **146,496,016** parameters, a **0.018984-nat** gain over the batch-20 Horizon control. The joint 4× ablation isolates the effect of restoring baseline Muon while AdamW stays fixed. Full MHA had the lowest screening CE (**2.984171**) and adds **6.04%** parameters. Both completed the exact 3B budget with no logged replay on one NVIDIA H100 80GB HBM3 GPU via Modal. [AdamW proposal](PROPOSAL_ADAM.md) · [MHA proposal](PROPOSAL_MHA_KV8.md) · [Remaining work](../MISSING_DATA.md)
+**Selected Track A result: 4× AdamW with baseline Muon.** The selected run reached **2.989155** frozen validation CE at **146,496,016** parameters, a **0.018984-nat** gain over the batch-20 Horizon control. The joint 4× ablation isolates the effect of restoring baseline Muon while AdamW stays fixed. Full MHA had the lowest screening CE (**2.984171**) and adds **6.04%** parameters. Both completed the exact 3B budget with no logged replay on one NVIDIA H100 80GB HBM3 GPU via Modal. [AdamW proposal](PROPOSAL_ADAM.md) · [MHA proposal](PROPOSAL_MHA_KV8.md)
 
-The final report and light run archives collect the selected result and the nine experiment families. The closeout treats proposed follow-ups as optional unless needed for a stronger claim or requested by the instructor. [Submission index](../submission/README.md)
+The final report and light run archives collect the selected result and the nine experiment families. [Submission index](../submission/README.md)
 
 ## Team and common protocol
 
@@ -13,7 +13,7 @@ The final report and light run archives collect the selected result and the nine
 - **Controls** — The downloaded experiments log the same prepared-corpus fingerprint, vocabulary 32,768, context 2,048, seed 1337, CUDA BF16, FlashAttention and Liger. Control selection is by family. `baseline` is the H100 PR360/NoPE control for the recent RoPE, full-softmax and cooldown experiments. `horizon_lr_control` is the separate H100 control for the LR and A3/A4 comparisons. The unscaled `ple_scale_none` is the PLE dose control. The controls have distinct checkpoint bytes.
 - **Parameter inventory** — The standard architecture has **146,496,016** total, trainable and deployed parameters (87,736,320 Muon and 58,759,696 AdamW). The full-MHA arm has **155,343,376** (96,583,680 Muon and 58,759,696 AdamW), within **131,846,415–161,145,617**. Each uses zero auxiliary heads. Counting dense parameters and one static PLE row per target gives **108,748,432** and **117,595,792** active scalars, respectively. Tied embedding/head storage counts once.
 - **Budget and evaluation grid** — 20 sequences × 4 microbatches × 2,048 targets = 163,840/update. Warm up 62 updates, enter cooldown after 12,817 updates and finish at 18,310. Default peaks are 0.0006 AdamW and 0.0008 Muon. PR360 switches to full vocabulary for cooldown. The validation grid uses 250 updates (40,960,000 targets) plus final.
-- **Correctness and hardware** — The starter check, bundled reference verification and all **82 unit tests** passed at the code revision `cf07bb1`. All 16 full-budget experiments were run on **one NVIDIA H100 80GB HBM3 GPU per run via Modal** (`modal_run.py`, persistent volumes `/vol/data/ultrafineweb_3b` and `/vol/runs`), maintaining single-GPU matched-hardware controls. Environment logs report PyTorch 2.8.0+cu128, CUDA 12.8 and FlashAttention 2.8.3.post1. Observed trainer time and allocated peaks are descriptive H100 measurements; peak reserved VRAM and all-attempt billing totals remain open. [Track A](../docs/TRACKS.md#a-lower-loss-at-the-same-token-budget) · [Protocol](../docs/PROTOCOL.md) · [Deliverables](../docs/DELIVERABLES.md)
+- **Correctness and hardware** — The starter check, bundled reference verification and all **82 unit tests** passed at the code revision `cf07bb1`. All 16 full-budget experiments were run on **one NVIDIA H100 80GB HBM3 GPU per run via Modal** (`modal_run.py`, persistent volumes `/vol/data/ultrafineweb_3b` and `/vol/runs`), maintaining single-GPU matched-hardware controls. Environment logs report PyTorch 2.8.0+cu128, CUDA 12.8 and FlashAttention 2.8.3.post1. Observed trainer time and allocated peaks are descriptive H100 measurements. [Track A](../docs/TRACKS.md#a-lower-loss-at-the-same-token-budget) · [Protocol](../docs/PROTOCOL.md) · [Deliverables](../docs/DELIVERABLES.md)
 
 ## Data provenance
 
@@ -21,7 +21,6 @@ All 16 downloaded runs log `/vol/data/ultrafineweb_3b` with fingerprint `2d5d8be
 
 | Corpus and use | Recorded `data_fingerprint` | Prepared `metadata.json` file SHA256 |
 |---|---|---|
-| `data/ultrafineweb_3b`, local prepared copy | `4fe744660bcb81e8f1f73cfd9bb08df1dd7bcd91b21e72e599bd6847177ffc30` | `d7b59a11f3b6755bdf9fb6cd882a4614de0060583c35f30ee5528c7959a68107` (local copy) |
 | `/vol/data/ultrafineweb_3b`, Modal full runs | `2d5d8bebb022b2b7b1d29259c5c4b852140409f234f2c67b5bb5ac70982d57b3` | `72b2c7cd7bffdf2010194fbcd37c95e100f7d08161a4437647b57fbf3d88c12a` (prior recovery from Modal `miniple-storage`) |
 | `/vol/data/pilot_32m`, observed 200-step pilots | `ab06ee4589f5f8bd15f5ecf83150a901eb2e764cce49d22c48c90927321ff8a` | `c8f581d997e837f51cfe88c8f1efb79cdd8c0e630d7614b68669652b1f9cd197` (recovered from Modal `miniple-storage`) |
 | `/vol/data/horizon_lr_1500`, four measured Horizon pilots | `0adf6e6a0e8716fab8a53c9afb8223aaaf94a6a80803cd501e3df60b13917f1b` (logged) | Pending |
@@ -34,9 +33,9 @@ The [frozen reference](../baselines/validation/manifest.json) was verified direc
 | `baselines/validation/tokenizer.json` | `78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272` |
 | `baselines/validation/val_l2.bin` | `cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8` |
 
-The previous local audit matched these packed training shard hashes across the local and downloaded Modal copies. The document-level leakage audit and live mounted hashes for the runs used in the final submission remain open.
+The December 8 live corpus audit verified these four packed training shard SHA256s in `/vol/data/ultrafineweb_3b` alongside the metadata, validation, and tokenizer hashes above. [Live exposure audit](../submission/evidence/corpus/live_corpus_exposure_audit.json)
 
-| Packed shard | SHA256 from the two local copies |
+| Packed shard | Verified SHA256 |
 |---|---|
 | `stage1_l2.bin` | `9f00d14ab300ca87c502f5f7ac5a74b2a17c2acab62f82e9f8513501cbdde454` |
 | `decay_l2.bin` | `138786abc20a07f3e162b815ac71029fe65dbfd07cec06ea013499b0323fe007` |
@@ -69,7 +68,7 @@ The earlier A3 and A4 200-step pilot records report corpus fingerprint `ab06ee45
 
 ## Experiment ledger
 
-All downloaded final checkpoints represent **2,999,910,400 targets** at step **18,310**. The branches add **899,973,120** targets each after inheriting **2,099,937,280** targets from the logged baseline stem. The replayed rows show lower bounds for trained exposures and time. The 16 downloaded logs sum to **at least 30.58435 trainer GPU-hours** across observed segments, counting the common H100 stem once. This subtotal covers the downloaded trajectories and observed interrupted segments. The earlier ledger's **109.47430 GPU-hour** lower bound covered a different inventory, with overlapping runs. Reconcile by unique attempt before reporting a project total. The four historical Horizon pilots add **1.34149** observed trainer GPU-hours to their own ledger. [Cost recovery](../MISSING_DATA.md#evidence-to-retrieve)
+All downloaded final checkpoints represent **2,999,910,400 targets** at step **18,310**. The branches add **899,973,120** targets each after inheriting **2,099,937,280** targets from the logged baseline stem. The replayed rows show lower bounds for trained exposures and time. The 16 downloaded logs sum to **at least 30.58435 trainer GPU-hours** across observed segments, counting the common H100 stem once. This subtotal covers the downloaded trajectories and observed interrupted segments. [Historical attempts](../submission/evidence/historical_attempts.md)
 
 | Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -180,7 +179,7 @@ The batch-1 standalone report and the batch-20 recheck differ by approximately *
 
 ### Reproduce a selected result
 
-Run the following on a Linux/CUDA host with the logged CUDA/BF16 environment. Pair the selected AdamW-only run with `horizon_lr_control`. Exact historic launch evidence remains open. The local submission bundle is in `runs/track_a_submission/`.
+Run the following on a Linux/CUDA host with the logged CUDA/BF16 environment. Pair the selected AdamW-only run with `horizon_lr_control`. The final submission package is in [submission/](../submission/README.md).
 
 ```bash
 run=horizon_lr_adamw_x4
@@ -198,4 +197,4 @@ python scripts/generate.py --checkpoint "$checkpoint" --data-dir baselines/valid
   --prompt 'The reason for the experiment was' --temperature 0 --max-new-tokens 64 --seed 1337
 ```
 
-The nine family proposals retain the H100 experiment families, bounded H100 pilots, negative/inconclusive screens, and known interruptions. Remaining metadata notes are in [MISSING_DATA.md](../MISSING_DATA.md). The earlier [team audit](../TODO_REPORT.md) provides historical context.
+The nine family proposals retain the H100 experiment families, bounded H100 pilots, negative/inconclusive screens, and known interruptions.

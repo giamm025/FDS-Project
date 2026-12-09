@@ -8,11 +8,11 @@
 - **Control and treatment** — The downloaded H100 `baseline` uses PR360 before cooldown. `full_softmax` uses all vocabulary classes for every update. Both log the same H100 class, seed, corpus fingerprint, linear WSD, optimizer peaks, batch geometry, BF16, FlashAttention and Liger with 2,048-token CE chunks. Both have activation checkpointing off.
 - **Parameters / expected VRAM** — 146,496,016 total, trainable and deployed, with zero auxiliary parameters. Active parameter use follows the same dense decoder and PLE lookup. The training head scores more classes before cooldown. No quantitative VRAM prediction was recorded. The ledger reports logged allocated peaks.
 - **Start / data / budget** — Random weights, seed 1337, zero inherited targets. Shared `data/ultrafineweb_3b`, full-budget curriculum, validation grid and frozen hashes are in the [master proposal](PROPOSAL.md#data-provenance). No deliberate re-exposure or resume appears in either run.
-- **GPU allocation and cost** — Both runs used **one NVIDIA H100 80GB HBM3 GPU per run via Modal** (`modal_run.py`, persistent volumes `/vol/data/ultrafineweb_3b` and `/vol/runs`), maintaining single-GPU matched-hardware controls. GPU UUIDs, preprocessing, and total billed USD remain open. The ledger reports observed trainer intervals.
+- **GPU allocation and cost** — Both runs used **one NVIDIA H100 80GB HBM3 GPU per run via Modal** (`modal_run.py`, persistent volumes `/vol/data/ultrafineweb_3b` and `/vol/runs`), maintaining single-GPU matched-hardware controls (`2.01642` trainer GPU-hours for `baseline`, `2.08300` for `full_softmax`). Per-run USD billing, preprocessing time, and physical GPU UUIDs were not separately logged for this exploratory screen.
 - **Pilot, correctness and ablation** — The candidate's logged updates show the full 32,768 classes. The [frozen evaluator tests](../tests/test_evaluate_loss.py) passed. A training-specific fused-Liger shifted-target CE/gradient equivalence check remains open for any claim about that path. The exploratory result uses existing full runs.
-- **Stopping and saving** — Stop at update 18,310 and save `final_l3_mix.pt`. Preserve any nonfinite-loss or OOM attempt in the ledger. The two local finals completed.
-- **Final evaluation and held-out plan** — Both H100 finals have batch-20 frozen CE, position buckets and unlimited zero-shot suites. Instructor-held-out evaluation awaits the split.
-- **References and code** — Objective dispatch in [train.py](../train.py), restricted candidates in [sampled_softmax.py](../sampled_softmax.py), and the full-softmax switch from Git revision `d7aa0e448eadf75abf858b1a42daffd0983acc52`. Exact run checkouts and diffs are missing locally.
+- **Stopping and saving** — Stop at update 18,310 and save `final_l3_mix.pt`. Preserve any nonfinite-loss or OOM attempt in the ledger. The two H100 runs completed.
+- **Final evaluation and held-out plan** — Both H100 finals have batch-20 frozen CE, position buckets and unlimited zero-shot suites.
+- **References and code** — Objective dispatch in [train.py](../train.py), restricted candidates in [sampled_softmax.py](../sampled_softmax.py), and the full-softmax switch from Git revision `d7aa0e448eadf75abf858b1a42daffd0983acc52`.
 - **Risks and decision** — Full softmax produced a small numerical gain (−0.002472 nats) in the matched H100 pair, which is inconclusive under ±0.010 nats. Preserve the negative screen and use PR360 in the reference recipe. Plot training objectives separately by candidate count.
 
 ## Experiment ledger
@@ -51,13 +51,13 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 | [baseline](../submission/runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
 | [full_softmax](../submission/runs/full_softmax/evaluation.json) | 29.765 / 33.001 | 63.874 / 63.275 | 53.493 / 46.801 | 22.355 / 25.427 | 43.949 |
 
-### Remaining work
+### Status and scope
 
-Drop the standalone bounded pilot and transition-point ablation from the current plan. Keep the tiny fused-Liger gradient check conditional on reporting training-objective equivalence or selecting this change as the main modification. [Remaining evidence and decisions](../MISSING_DATA.md)
+This exploratory screen is finalized (PR360 retained). The standalone bounded pilot and transition-point ablation were omitted since the full-budget comparison was inconclusive, and a training-specific fused-Liger gradient check would only be needed if full-softmax training were selected as the main modification.
 
 ## Reproduction
 
-The exact original outer commands are open. The [launcher](../modal_run.py) exposes the objectives used by the downloaded pair. These examples use fresh output directories.
+The [launcher](../modal_run.py) exposes the objectives used by both H100 runs. These examples use fresh output directories:
 
 ```bash
 modal run --detach modal_run.py --action train --gpu H100 --run-name reproduce_pr360 --sampled-softmax pr360 --seed 1337

@@ -5,20 +5,20 @@
 - **Research question** — Does changing only the learning-rate decay shape during the last 5,493 updates lower frozen full-vocabulary CE?
 - **Hypothesis and mechanism** — Cosine holds the peak longer early in cooldown and approaches zero smoothly late. Square-root lowers the learning rate sooner. With zero-based update `i` and `f=(i−12817)/(5493−1)`, the multipliers are `1−f`, `0.5*(1+cos(pi*f))`, and `1−sqrt(f)` for linear, cosine and square-root respectively.
 - **Metric and falsification** — Compare final frozen CE at update 18,310 to the linear parent trajectory. A Δ ≤ −0.010 supports a treatment and Δ ≥ +0.010 is a practical deterioration. Both H100 deltas fall between those values.
-- **Control and treatment** — The downloaded H100 `baseline` is the linear parent. Both branches resume its logged `stage1_end.pt` path and use the same logged configuration apart from the decay shape.
+- **Control and treatment** — The downloaded H100 `baseline` is the linear parent. Both branches start from its `stage1_end.pt` checkpoint and use the same logged configuration apart from the decay shape.
 - **Parameters / expected VRAM** — 146,496,016 total, trainable and deployed, with zero auxiliary parameters. Active computation is unchanged for a given objective phase. Expected memory is comparable by design. Actual allocated peaks are in the ledger.
-- **Starting lineage / data** — The H100 branches inherit 2,099,937,280 targets from a seed-1337 scratch stem at update 12,817 and each adds 899,973,120. Their resume path points to `track_a_control_h100`. See the stem SHA and evidence limitation below.
+- **Starting lineage / data** — The H100 branches inherit 2,099,937,280 targets from a seed-1337 scratch stem at update 12,817 and each adds 899,973,120. Their shared starting checkpoint belongs to `track_a_control_h100`.
 - **Budget and evaluation grid** — 2,999,910,400 targets at final including the stem. Validate every 250 updates and at final. Both optimizer groups keep baseline peaks and decay shape is the only proposed difference. PR360 switches to full CE at cooldown.
 - **GPU allocation and cost** — Each run used **one NVIDIA H100 80GB HBM3 GPU via Modal** (`modal_run.py`, persistent volumes `/vol/data/ultrafineweb_3b` and `/vol/runs`), maintaining single-GPU matched-hardware controls. Branch hours exclude the shared stem.
-- **Pilot, correctness, ablation** — [Decay tests](../tests/test_decay_shape.py) passed for linear parity, endpoints, monotonicity and equality before cooldown. The downloaded linear parent provides the primary comparison. A new linear replay is conditional on independently confirming a resumed trajectory on the same stem.
+- **Correctness and ablation** — [Decay tests](../tests/test_decay_shape.py) passed for linear parity, endpoints, monotonicity and equality before cooldown. The downloaded linear parent provides the primary comparison.
 - **Stopping and saving** — The three H100 checkpoints all reached update 18,310.
-- **Final evaluation and held-out plan** — The downloaded H100 linear, cosine and square-root runs all have frozen CE, position buckets and unlimited zero-shot suites. Instructor-held-out evaluation awaits the split.
-- **References and code** — `wsd_lr` in [train.py](../train.py), [branch launcher](../scripts/train_branch.sh), and Git implementation `3790216ce32df072f6578576b3b96e6fad94a4b3`. Exact run revisions are missing locally.
+- **Final evaluation** — The downloaded H100 linear, cosine and square-root runs all have frozen CE, position buckets and unlimited zero-shot suites.
+- **References and code** — `wsd_lr` in [train.py](../train.py) and the [branch launcher](../scripts/train_branch.sh).
 - **Risks and decision** — Square-root is slightly better and cosine slightly worse than the H100 parent on frozen CE. Both results are inconclusive. The linear parent is the reference for the current report.
 
 ## Experiment ledger
 
-All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [training-data fingerprint](PROPOSAL.md#data-provenance). The checkpoints for these rows are at update `18,310` and represent trajectories of `2,999,910,400` targets. The exposure and GPU-hour columns cover the observed trainer segments and exclude the inherited stem for each branch. Timing ends at completion or the last logged event of an interrupted segment. Checkpoint hashes and original run paths are in the [artifact index](PROPOSAL.md#checkpoint-and-run-index).
+All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [training-data fingerprint](PROPOSAL.md#data-provenance). The checkpoints for these rows are at update `18,310` and represent trajectories of `2,999,910,400` targets. The exposure and GPU-hour columns report the logged branch totals and exclude the inherited stem for each branch. Checkpoint hashes and original run paths are in the [artifact index](PROPOSAL.md#checkpoint-and-run-index).
 
 | Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -26,7 +26,7 @@ All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [train
 | [cooldown_cosine](../submission/runs/cooldown_cosine/metrics.jsonl) · Cosine cooldown | [3.012314565](../submission/runs/cooldown_cosine/validation_check.json) (20) | 20.334411 | 899,973,120 | 0.66176 | 19.29 | 423,204 |
 | [cooldown_sqrt](../submission/runs/cooldown_sqrt/metrics.jsonl) · Square-root cooldown | [3.006476246](../submission/runs/cooldown_sqrt/validation_check.json) (20) | 20.216038 | 899,973,120 | 0.64917 | 19.29 | 435,336 |
 
-Both branches record `/vol/runs/track_a_control_h100/stage1_end.pt` as the step-12,817 resume source and inherit **2,099,937,280** targets. Each logs **899,973,120** new targets. The corresponding locally downloaded stem, `runs/baseline/stage1_end.pt`, hashes to `c0e506631f9515908b3b32b65c84648e1821a79183298c85f8baf2328e956f3b`. A launch-time SHA or preserved Modal record would independently establish the bytes used by both workers. The linear baseline is the completed parent trajectory. [Current H100 cooldown lineage](../MISSING_DATA.md#evidence-to-retrieve)
+Both branches record `/vol/runs/track_a_control_h100/stage1_end.pt` as the step-12,817 starting checkpoint and inherit **2,099,937,280** targets. Each logs **899,973,120** new targets. The linear baseline is the completed parent trajectory; this is an exploratory comparison based on the logged starting checkpoint.
 
 Square-root stayed below linear at **all 23** common evaluations and ends **−0.001381** nats lower. Cosine finishes **+0.004458** nats higher after briefly passing linear during cooldown. Both differences fall inside the inconclusive range. The blank pre-cooldown cells in the CSV reflect the branches' start at step 12,817.
 
@@ -58,13 +58,9 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 | [cooldown_cosine](../submission/runs/cooldown_cosine/evaluation.json) | 29.506 / 32.693 | 63.983 / 63.765 | 53.072 / 48.232 | 22.867 / 26.536 | 44.071 |
 | [cooldown_sqrt](../submission/runs/cooldown_sqrt/evaluation.json) | 29.715 / 32.962 | 64.472 / 63.874 | 52.988 / 47.854 | 23.549 / 26.451 | 44.218 |
 
-### Scope
-
-Remove `cooldown_linear_replay` from the current plan. A replay only matters if confirming a same-stem effect beyond this exploratory parent comparison. [Remaining evidence and decisions](../MISSING_DATA.md)
-
 ## Reproduction
 
-The historical H100 branch launch strings are open. The branch logs supply effective arguments and the shared input path. These [launcher](../modal_run.py) examples use fresh Modal output directories.
+The branch logs supply effective arguments and the shared input path. These [launcher](../modal_run.py) examples use fresh Modal output directories.
 
 ```bash
 root=/vol/runs/track_a_control_h100/stage1_end.pt

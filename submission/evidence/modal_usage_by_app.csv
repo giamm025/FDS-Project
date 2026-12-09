@@ -1,0 +1,13 @@
+workspace,app_id,usage_date,run_or_corpus,purpose,usage_usd,attribution_status,billing_evidence_basis,source_relative_to_evidence
+mercuri-2145783,ap-Q9cc3ZaAEJ9a9l8GgAYyBZ,2026-12-02,horizon_lr_adamw_x4,training,9.37660871,run_attributed,direct Modal export,modal/mercuri-2145783/horizon_lr_adamw_x4/billing_by_resource.json
+mercuri-2145783,ap-FFVcskFiqevw7cuvijkmRv,2026-12-02,horizon_lr_adamw_x4,evaluation,0.37831575,run_attributed,direct Modal export,modal/mercuri-2145783/horizon_lr_adamw_x4/billing_by_resource.json
+mercuri-2145783,ap-moaZ7VibeHyGt5HUtOqscq,2026-12-02,ultrafineweb_3b,CPU preparation/check,0.00027835,run_attributed,direct Modal export and app stats,modal/mercuri-2145783/horizon_lr_adamw_x4/billing_by_resource.json
+pierbattisti-2114213,ap-I1ZIVNag7ch4xE3dtp8f3a,2026-12-06,horizon_lr_control,CE and position recheck,0.05561652,run_attributed,teammate billing summary,modal/teammate_2026-12-08/PROVENANCE.md
+pierbattisti-2114213,ap-ArRZPW5IgQXUFvYFykRLLz,2026-12-08,horizon_lr_control,full evaluation repeat,0.36132815,run_attributed,teammate billing snapshot,modal/teammate_2026-12-08/PROVENANCE.md
+pierbattisti-2114213,ap-wHhDQ1vHmVaZCLPvM4wWho,2026-12-08,ultrafineweb_3b,CPU live corpus verification,0.00030471,run_attributed,teammate billing snapshot,modal/teammate_2026-12-08/PROVENANCE.md
+filo-pierbatti3,ap-f4M00ZwA07tKIRtMrO10g6,2026-11-29,horizon_lr_control (candidate),possible original training,7.97677412,unassigned,teammate billing summary and time-window inference,modal/teammate_2026-12-08/PROVENANCE.md
+filo-pierbatti3,ap-HFyhCbovZ6H3tjv1Fw0LdB,2026-11-29,horizon_lr_x4 (candidate),possible original training,7.87204154,unassigned,teammate billing summary and time-window inference,modal/teammate_2026-12-08/PROVENANCE.md
+mercuri-2145783,ap-FrQxR8sCvCj2H3JCg1J1tH,2026-12-08,ultrafineweb_3b,CPU whole-shard audit,0.00030724,run_attributed,direct Modal snapshot,modal/mercuri-2145783/horizon_lr_adamw_x4/corpus_audit_billing_2026-12-08.json
+mercuri-2145783,ap-9dXJuM3Cdg0muI4VU2jXxQ,2026-12-08,ultrafineweb_3b,CPU consumed-prefix overlap audit,0.00028972,run_attributed,direct Modal snapshot,modal/mercuri-2145783/horizon_lr_adamw_x4/corpus_audit_billing_2026-12-08.json
+mercuri-2145783,ap-rnyABKisAcsFNIodgQsoK5,2026-12-08,horizon_lr_adamw_x4,final CE and fixed-prompt demo,0.03361368,run_attributed,direct Modal snapshot,modal/mercuri-2145783/final_verification_billing_2026-12-08.json
+mercuri-2145783,ap-vCzG9HiDFG5ailTz7xC6ve,2026-12-08,ultrafineweb_3b,CPU validation and benchmark passage audit,0.00198110,run_attributed,direct Modal snapshot,modal/mercuri-2145783/final_verification_billing_2026-12-08.json

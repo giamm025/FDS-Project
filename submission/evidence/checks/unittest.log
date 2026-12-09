@@ -1,0 +1,177 @@
+test_before_cooldown_same_for_all_shapes (test_decay_shape.DecayShapeTest.test_before_cooldown_same_for_all_shapes) ... ok
+test_boundaries_and_monotonic (test_decay_shape.DecayShapeTest.test_boundaries_and_monotonic) ... ok
+test_linear_identical_to_original (test_decay_shape.DecayShapeTest.test_linear_identical_to_original) ... ok
+test_corrupt_existing_file_is_preserved_and_rejected (test_download_checkpoints.CheckpointDownloadTests.test_corrupt_existing_file_is_preserved_and_rejected) ... ok
+test_file_created_during_download_is_not_overwritten (test_download_checkpoints.CheckpointDownloadTests.test_file_created_during_download_is_not_overwritten) ... Downloading 3b checkpoint (0.00 GB)
+ok
+test_invalid_or_failed_download_leaves_no_checkpoint (test_download_checkpoints.CheckpointDownloadTests.test_invalid_or_failed_download_leaves_no_checkpoint) ... Downloading 3b checkpoint (0.00 GB)
+Downloading 3b checkpoint (0.00 GB)
+Downloading 3b checkpoint (0.00 GB)
+Downloading 3b checkpoint (0.00 GB)
+ok
+test_release_url_rejects_invalid_repository_and_encodes_tag (test_download_checkpoints.CheckpointDownloadTests.test_release_url_rejects_invalid_repository_and_encodes_tag) ... ok
+test_verified_download_and_existing_file_skip_network (test_download_checkpoints.CheckpointDownloadTests.test_verified_download_and_existing_file_skip_network) ... Downloading 3b checkpoint (0.00 GB)
+Downloaded and verified: /tmp/tmpl33l8ul0/baselines/3b/final_l3_mix.pt
+Already verified: /tmp/tmpl33l8ul0/baselines/3b/final_l3_mix.pt
+ok
+test_frozen_tokenizer_and_validation_are_checked (test_evaluate_loss.ValidationContractTests.test_frozen_tokenizer_and_validation_are_checked) ... ok
+test_full_vocabulary_loss_is_independent_of_microbatch_and_restores_state (test_evaluate_loss.ValidationContractTests.test_full_vocabulary_loss_is_independent_of_microbatch_and_restores_state) ... ok
+test_causality_with_local_window_512 (test_local_window.LocalWindowTests.test_causality_with_local_window_512) ... ok
+test_parameter_count_unchanged (test_local_window.LocalWindowTests.test_parameter_count_unchanged) ... ok
+test_single_local_layer_window_is_512 (test_local_window.LocalWindowTests.test_single_local_layer_window_is_512) ... ok
+test_adamw_x4_changes_only_adamw_peak_and_run_directory (test_modal_peak_lr.ModalPeakLearningRateTests.test_adamw_x4_changes_only_adamw_peak_and_run_directory) ... Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602805728'>
+Safe to close this terminal / turn off your PC.
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602805728'>
+Safe to close this terminal / turn off your PC.
+Spawned eval job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602805728'>
+Safe to close this terminal / turn off your PC.
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602805728'>
+Safe to close this terminal / turn off your PC.
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602805728'>
+Safe to close this terminal / turn off your PC.
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602805728'>
+Safe to close this terminal / turn off your PC.
+Spawned eval job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602805728'>
+Safe to close this terminal / turn off your PC.
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602805728'>
+Safe to close this terminal / turn off your PC.
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602805728'>
+Safe to close this terminal / turn off your PC.
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602805728'>
+Safe to close this terminal / turn off your PC.
+Spawned eval job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602805728'>
+Safe to close this terminal / turn off your PC.
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602805728'>
+Safe to close this terminal / turn off your PC.
+ok
+test_decay_shape_and_sampled_softmax_forwarding (test_modal_peak_lr.ModalPeakLearningRateTests.test_decay_shape_and_sampled_softmax_forwarding) ... mock hardware
+mock hardware
+mock hardware
+mock hardware
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871437158112'>
+Safe to close this terminal / turn off your PC.
+ok
+test_gpu_benchmark_summary_and_cli_wiring (test_modal_peak_lr.ModalPeakLearningRateTests.test_gpu_benchmark_summary_and_cli_wiring) ... Spawned bench-gpus job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871437676768'>
+Safe to close this terminal / turn off your PC.
+ok
+test_matched_pilot_commands_through_modal_entrypoint (test_modal_peak_lr.ModalPeakLearningRateTests.test_matched_pilot_commands_through_modal_entrypoint) ... mock hardware
+mock hardware
+mock hardware
+ok
+test_standalone_cli_forwards_pilot_and_peaks (test_modal_peak_lr.ModalPeakLearningRateTests.test_standalone_cli_forwards_pilot_and_peaks) ... Spawned prepare job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871436113904'>
+Safe to close this terminal / turn off your PC.
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871602807408'>
+Safe to close this terminal / turn off your PC.
+ok
+test_cli_and_resume_guard (test_n_kv_heads.KVHeadsTests.test_cli_and_resume_guard) ... ok
+test_config_validation (test_n_kv_heads.KVHeadsTests.test_config_validation) ... ok
+test_exact_parameter_count_and_muon_buckets (test_n_kv_heads.KVHeadsTests.test_exact_parameter_count_and_muon_buckets) ... ok
+test_mha_causality_gradients_and_checkpoint_round_trip (test_n_kv_heads.KVHeadsTests.test_mha_causality_gradients_and_checkpoint_round_trip) ... ok
+test_modal_train_wiring (test_n_kv_heads.KVHeadsTests.test_modal_train_wiring) ... mock hardware
+mock hardware
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871435860160'>
+Safe to close this terminal / turn off your PC.
+ok
+test_causality_with_global_partial_rope (test_partial_rope.PartialRoPETests.test_causality_with_global_partial_rope) ... ok
+test_checkpoint_roundtrip_legacy_compat_and_resume_equivalence (test_partial_rope.PartialRoPETests.test_checkpoint_roundtrip_legacy_compat_and_resume_equivalence) ... ok
+test_decoder_matches_forward_cached_numerically (test_partial_rope.PartialRoPETests.test_decoder_matches_forward_cached_numerically) ... ok
+test_exact_parameter_count_unchanged (test_partial_rope.PartialRoPETests.test_exact_parameter_count_unchanged) ... ok
+test_gradients_and_accumulation_equivalence (test_partial_rope.PartialRoPETests.test_gradients_and_accumulation_equivalence) ... ok
+test_partial_rope_rotates_first_half_and_preserves_second_half (test_partial_rope.PartialRoPETests.test_partial_rope_rotates_first_half_and_preserves_second_half) ... ok
+test_position_bucket_ce_matches_overall_evaluate (test_partial_rope.PartialRoPETests.test_position_bucket_ce_matches_overall_evaluate) ... ok
+test_train_sh_global_rope_fraction_forwarding (test_partial_rope.PartialRoPETests.test_train_sh_global_rope_fraction_forwarding) ... ok
+test_validation_and_resume_mismatch_guards (test_partial_rope.PartialRoPETests.test_validation_and_resume_mismatch_guards) ... ok
+test_group_peaks_and_linear_pilot_schedule (test_peak_lr.PeakLearningRateTests.test_group_peaks_and_linear_pilot_schedule) ... ok
+test_resume_checks_both_peaks_independently_of_current_lr (test_peak_lr.PeakLearningRateTests.test_resume_checks_both_peaks_independently_of_current_lr) ... ok
+test_causality_and_nonzero_step0_gradients (test_ple_pre_norm.PLEPreNormTests.test_causality_and_nonzero_step0_gradients) ... ok
+test_cli_and_resume_guard (test_ple_pre_norm.PLEPreNormTests.test_cli_and_resume_guard) ... ok
+test_config_and_legacy_checkpoint (test_ple_pre_norm.PLEPreNormTests.test_config_and_legacy_checkpoint) ... ok
+test_eager_validation_diagnostics_preserve_ce_and_state (test_ple_pre_norm.PLEPreNormTests.test_eager_validation_diagnostics_preserve_ce_and_state) ... ok
+test_exact_parameter_count_and_optimizer_groups (test_ple_pre_norm.PLEPreNormTests.test_exact_parameter_count_and_optimizer_groups) ... ok
+test_init_residual_noise_and_gate_scale (test_ple_pre_norm.PLEPreNormTests.test_init_residual_noise_and_gate_scale) ... ok
+test_modal_train_wiring (test_ple_pre_norm.PLEPreNormTests.test_modal_train_wiring) ... optimizer muon: 16 parameters; peak_lr=0.0008; decay=0.1
+optimizer adamw: 4 parameters; peak_lr=0.0006; decay=0.0
+optimizer muon: 16 parameters; peak_lr=0.0008; decay=0.1
+optimizer adamw: 4 parameters; peak_lr=0.0024; decay=0.0
+optimizer muon: 16 parameters; peak_lr=0.002; decay=0.1
+optimizer adamw: 4 parameters; peak_lr=0.0015; decay=0.0
+optimizer muon: 16 parameters; peak_lr=0.002; decay=0.1
+optimizer adamw: 4 parameters; peak_lr=0.0006; decay=0.0
+optimizer muon: 16 parameters; peak_lr=0.002; decay=0.1
+optimizer adamw: 4 parameters; peak_lr=0.0015; decay=0.0
+optimizer muon: 16 parameters; peak_lr=0.002; decay=0.1
+optimizer adamw: 4 parameters; peak_lr=0.0015; decay=0.0
+optimizer muon: 16 parameters; peak_lr=0.0008; decay=0.1
+optimizer adamw: 4 parameters; peak_lr=0.0015; decay=0.0
+optimizer muon: 16 parameters; peak_lr=0.002; decay=0.1
+optimizer adamw: 4 parameters; peak_lr=0.0006; decay=0.0
+mock hardware
+mock hardware
+mock hardware
+mock hardware
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871621080944'>
+Safe to close this terminal / turn off your PC.
+ok
+test_bf16_precision_preservation (test_ple_static_scale.PLEStaticScaleTests.test_bf16_precision_preservation) ... ok
+test_causality_and_gradients (test_ple_static_scale.PLEStaticScaleTests.test_causality_and_gradients) ... ok
+test_cli_parsing_and_resume_compatibility (test_ple_static_scale.PLEStaticScaleTests.test_cli_parsing_and_resume_compatibility) ... ok
+test_config_validation (test_ple_static_scale.PLEStaticScaleTests.test_config_validation) ... ok
+test_exact_parameter_count_unchanged (test_ple_static_scale.PLEStaticScaleTests.test_exact_parameter_count_unchanged) ... ok
+test_init_variance_balance (test_ple_static_scale.PLEStaticScaleTests.test_init_variance_balance) ... ok
+test_legacy_checkpoint_compatibility (test_ple_static_scale.PLEStaticScaleTests.test_legacy_checkpoint_compatibility) ... ok
+test_modal_run_ple_static_scale_wiring (test_ple_static_scale.PLEStaticScaleTests.test_modal_run_ple_static_scale_wiring) ... mock hardware
+mock hardware
+mock hardware
+mock hardware
+mock hardware
+mock hardware
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871434772768'>
+Safe to close this terminal / turn off your PC.
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871435847056'>
+Safe to close this terminal / turn off your PC.
+Spawned train job on deployed app 'miniple-experiments': <MagicMock name='mock.Function.from_name().spawn().object_id' id='132871434939968'>
+Safe to close this terminal / turn off your PC.
+ok
+test_none_mode_bit_exact_with_baseline_formula (test_ple_static_scale.PLEStaticScaleTests.test_none_mode_bit_exact_with_baseline_formula) ... ok
+test_train_sh_ple_static_scale_forwarding (test_ple_static_scale.PLEStaticScaleTests.test_train_sh_ple_static_scale_forwarding) ... ok
+test_corrupt_reference_or_tokenizer_is_rejected_before_hub_access (test_prepare_data.PreparationTests.test_corrupt_reference_or_tokenizer_is_rejected_before_hub_access) ... ok
+test_final_sha_guard_remains_after_incremental_match (test_prepare_data.PreparationTests.test_final_sha_guard_remains_after_incremental_match) ... ok
+test_first_mismatch_stops_within_first_batch_before_training_bytes (test_prepare_data.PreparationTests.test_first_mismatch_stops_within_first_batch_before_training_bytes) ... ok
+test_incompatible_datasets_is_rejected_before_hub_access (test_prepare_data.PreparationTests.test_incompatible_datasets_is_rejected_before_hub_access) ... ok
+test_l2_and_l3_read_only_projected_text_with_bounded_buffering (test_prepare_data.PreparationTests.test_l2_and_l3_read_only_projected_text_with_bounded_buffering) ... ok
+test_matching_reference_drops_document_tail_before_training (test_prepare_data.PreparationTests.test_matching_reference_drops_document_tail_before_training) ... 
+PASS: frozen validation SHA256 53bd2ef52e4c723076e10644a8799e7283ee81f7b1beed196edc44581e88d6db
+
+PASS: frozen validation SHA256 53bd2ef52e4c723076e10644a8799e7283ee81f7b1beed196edc44581e88d6db
+ok
+test_progressive_ready_records_follow_verified_document_boundaries (test_prepare_data.PreparationTests.test_progressive_ready_records_follow_verified_document_boundaries) ... ok
+test_shuffle_explicitly_uses_ten_input_shards (test_prepare_data.PreparationTests.test_shuffle_explicitly_uses_ten_input_shards) ... ok
+test_standalone_defaults_use_both_bundled_references (test_prepare_data.PreparationTests.test_standalone_defaults_use_both_bundled_references) ... ok
+test_validation_only_resolves_no_l3_and_creates_no_training_metadata (test_prepare_data.PreparationTests.test_validation_only_resolves_no_l3_and_creates_no_training_metadata) ... ok
+test_changed_tokenizer_is_rejected_even_when_metadata_matches (test_prepared_validation.PreparedValidationTests.test_changed_tokenizer_is_rejected_even_when_metadata_matches) ... ok
+test_metadata_tokenizer_hash_check_is_retained (test_prepared_validation.PreparedValidationTests.test_metadata_tokenizer_hash_check_is_retained) ... ok
+test_normal_training_rejects_bad_validation_before_cuda_access (test_prepared_validation.PreparedValidationTests.test_normal_training_rejects_bad_validation_before_cuda_access) ... ok
+test_progressive_validation_waits_then_checks_complete_bytes (test_prepared_validation.PreparedValidationTests.test_progressive_validation_waits_then_checks_complete_bytes) ... ok
+test_same_length_changed_validation_cannot_supply_its_own_hash (test_prepared_validation.PreparedValidationTests.test_same_length_changed_validation_cannot_supply_its_own_hash) ... ok
+test_valid_data_keeps_existing_metadata_and_resume_fingerprint (test_prepared_validation.PreparedValidationTests.test_valid_data_keeps_existing_metadata_and_resume_fingerprint) ... ok
+test_validation_cannot_be_omitted_or_shortened_in_metadata (test_prepared_validation.PreparedValidationTests.test_validation_cannot_be_omitted_or_shortened_in_metadata) ... ok
+test_validation_only_exits_before_device_or_output_initialization (test_prepared_validation.PreparedValidationTests.test_validation_only_exits_before_device_or_output_initialization) ... ok
+test_validation_only_flag_is_explicit (test_prepared_validation.PreparedValidationTests.test_validation_only_flag_is_explicit) ... ok
+test_causality_with_swiglu (test_swiglu.SwiGLUTests.test_causality_with_swiglu) ... ok
+test_checkpoint_roundtrip_legacy_compat_and_resume_equivalence (test_swiglu.SwiGLUTests.test_checkpoint_roundtrip_legacy_compat_and_resume_equivalence) ... ok
+test_exact_iso_parameter_count_and_optimizer_split (test_swiglu.SwiGLUTests.test_exact_iso_parameter_count_and_optimizer_split) ... ok
+test_forward_formula_swiglu_and_reglu2 (test_swiglu.SwiGLUTests.test_forward_formula_swiglu_and_reglu2) ... ok
+test_gradients_muon_groups_and_accumulation_equivalence (test_swiglu.SwiGLUTests.test_gradients_muon_groups_and_accumulation_equivalence) ... ok
+test_invalid_ffn_type_rejected_by_config_validate (test_swiglu.SwiGLUTests.test_invalid_ffn_type_rejected_by_config_validate) ... ok
+test_resume_mismatch_guards_and_cli_resolution (test_swiglu.SwiGLUTests.test_resume_mismatch_guards_and_cli_resolution) ... ok
+test_train_sh_ffn_flag_forwarding_and_validation (test_swiglu.SwiGLUTests.test_train_sh_ffn_flag_forwarding_and_validation) ... ok
+test_zero_init_residual_projection_and_module_types (test_swiglu.SwiGLUTests.test_zero_init_residual_projection_and_module_types) ... ok
+test_default_cli_needs_only_validation_and_selection_is_explicit (test_verify_artifacts.ArtifactVerificationTests.test_default_cli_needs_only_validation_and_selection_is_explicit) ... ok
+test_paths_and_record_checks_apply_even_to_unselected_entries (test_verify_artifacts.ArtifactVerificationTests.test_paths_and_record_checks_apply_even_to_unselected_entries) ... ok
+test_unselected_file_can_be_missing_but_selected_hash_must_match (test_verify_artifacts.ArtifactVerificationTests.test_unselected_file_can_be_missing_but_selected_hash_must_match) ... ok
+
+----------------------------------------------------------------------
+Ran 82 tests in 27.617s
+
+OK
+Prepared data and frozen validation/tokenizer verified: /tmp/tmpjngvekyk

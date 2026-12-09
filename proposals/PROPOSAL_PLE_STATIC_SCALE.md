@@ -22,10 +22,10 @@ All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [train
 
 | Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [ple_scale_none](../runs/ple_scale_none/metrics.jsonl) · Static PLE ×1 control | [3.009510323](../runs/ple_scale_none/validation_check.json) (20) | 20.277468 | 2,999,910,400 | 2.41558 | 19.29 | 418,651 |
-| [ablation_a2_ple_scale_ple_dim](../runs/ablation_a2_ple_scale_ple_dim/metrics.jsonl) · Static PLE ×8 | [2.999326475](../runs/ablation_a2_ple_scale_ple_dim/validation_check.json) (20) | 20.072013 | 2,999,910,400 | 2.18410 | 19.29 | 425,759 |
-| [ple_scale_d_model](../runs/ple_scale_d_model/metrics.jsonl) · Static PLE ×√640 | [2.995970488](../runs/ple_scale_d_model/validation_check.json) (20) | 20.004765 | ≥3,268,608,000 | ≥2.27124 | 19.29 | 429,859 |
-| [horizon_lr_control](../runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
+| [ple_scale_none](../submission/runs/ple_scale_none/metrics.jsonl) · Static PLE ×1 control | [3.009510323](../submission/runs/ple_scale_none/validation_check.json) (20) | 20.277468 | 2,999,910,400 | 2.41558 | 19.29 | 418,651 |
+| [ablation_a2_ple_scale_ple_dim](../submission/runs/ablation_a2_ple_scale_ple_dim/metrics.jsonl) · Static PLE ×8 | [2.999326475](../submission/runs/ablation_a2_ple_scale_ple_dim/validation_check.json) (20) | 20.072013 | 2,999,910,400 | 2.18410 | 19.29 | 425,759 |
+| [ple_scale_d_model](../submission/runs/ple_scale_d_model/metrics.jsonl) · Static PLE ×√640 | [2.995970488](../submission/runs/ple_scale_d_model/validation_check.json) (20) | 20.004765 | ≥3,268,608,000 | ≥2.27124 | 19.29 | 429,859 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../submission/runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
 
 Both scaled arms were below the family control at **all 74** retained points. The √64 arm finishes **−0.010184** versus `ple_scale_none` at exact exposure and **−0.008812** versus the Horizon recheck. The √640 arm ends **−0.013540** versus the family control and replayed at least 268,697,600 targets. Its terminal score describes the saved trajectory with extra exposure. Both scaled arms had similar `Avg4` values near **44.23%**, below **44.414%** for the family control.
 
@@ -44,10 +44,10 @@ These values come from the trainer at microbatch 20. The cooldown boundary is st
 
 | Run | 0–255 | 256–511 | 512–1023 | 1024–2047 | 256–2047 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [ple_scale_none](../runs/ple_scale_none/position_bucket_ce.json) | 3.220392 | 3.015897 | 2.978799 | 2.970549 | 2.979384 |
-| [ablation_a2_ple_scale_ple_dim](../runs/ablation_a2_ple_scale_ple_dim/position_bucket_ce.json) | 3.200735 | 2.999154 | 2.971144 | 2.963109 | 2.970554 |
-| [ple_scale_d_model](../runs/ple_scale_d_model/position_bucket_ce.json) | 3.202775 | 2.994983 | 2.965850 | 2.959576 | 2.966427 |
-| [horizon_lr_control](../runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
+| [ple_scale_none](../submission/runs/ple_scale_none/position_bucket_ce.json) | 3.220392 | 3.015897 | 2.978799 | 2.970549 | 2.979384 |
+| [ablation_a2_ple_scale_ple_dim](../submission/runs/ablation_a2_ple_scale_ple_dim/position_bucket_ce.json) | 3.200735 | 2.999154 | 2.971144 | 2.963109 | 2.970554 |
+| [ple_scale_d_model](../submission/runs/ple_scale_d_model/position_bucket_ce.json) | 3.202775 | 2.994983 | 2.965850 | 2.959576 | 2.966427 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
 
 ### Zero-shot benchmarks
 
@@ -55,10 +55,10 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 
 | Run | HellaSwag `acc` / `acc_norm` | PIQA `acc` / `acc_norm` | ARC-Easy `acc` / `acc_norm` | ARC-Challenge `acc` / `acc_norm` | Avg4 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [ple_scale_none](../runs/ple_scale_none/evaluation.json) | 29.367 / 33.240 | 63.928 / 62.840 | 54.377 / 46.633 | 21.587 / 26.109 | 44.414 |
-| [ablation_a2_ple_scale_ple_dim](../runs/ablation_a2_ple_scale_ple_dim/evaluation.json) | 29.884 / 33.161 | 64.581 / 63.330 | 53.577 / 46.044 | 22.782 / 25.597 | 44.229 |
-| [ple_scale_d_model](../runs/ple_scale_d_model/evaluation.json) | 29.944 / 33.469 | 63.711 / 63.384 | 53.872 / 45.497 | 24.659 / 25.853 | 44.226 |
-| [horizon_lr_control](../runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
+| [ple_scale_none](../submission/runs/ple_scale_none/evaluation.json) | 29.367 / 33.240 | 63.928 / 62.840 | 54.377 / 46.633 | 21.587 / 26.109 | 44.414 |
+| [ablation_a2_ple_scale_ple_dim](../submission/runs/ablation_a2_ple_scale_ple_dim/evaluation.json) | 29.884 / 33.161 | 64.581 / 63.330 | 53.577 / 46.044 | 22.782 / 25.597 | 44.229 |
+| [ple_scale_d_model](../submission/runs/ple_scale_d_model/evaluation.json) | 29.944 / 33.469 | 63.711 / 63.384 | 53.872 / 45.497 | 24.659 / 25.853 | 44.226 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
 
 ### Historical pilots and interruptions
 

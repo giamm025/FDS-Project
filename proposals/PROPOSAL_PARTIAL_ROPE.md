@@ -21,8 +21,8 @@ All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [train
 
 | Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/metrics.jsonl) · ReLU² / NoPE / PR360 / linear control | [3.007856965](../runs/baseline/validation_check.json) (20) | 20.243970 | 2,999,910,400 | 2.01642 | 19.30 | 422,537 |
-| [partial_rope50](../runs/partial_rope50/metrics.jsonl) · 50% global RoPE | [3.000301622](../runs/partial_rope50/validation_check.json) (20) | 20.091596 | 2,999,910,400 | 2.12244 | 19.30 | 425,731 |
+| [baseline](../submission/runs/baseline/metrics.jsonl) · ReLU² / NoPE / PR360 / linear control | [3.007856965](../submission/runs/baseline/validation_check.json) (20) | 20.243970 | 2,999,910,400 | 2.01642 | 19.30 | 422,537 |
+| [partial_rope50](../submission/runs/partial_rope50/metrics.jsonl) · 50% global RoPE | [3.000301622](../submission/runs/partial_rope50/validation_check.json) (20) | 20.091596 | 2,999,910,400 | 2.12244 | 19.30 | 425,731 |
 
 The downloaded H100 run is `track_a_partial_rope50_h100_retry1`. Its retained log starts from scratch and completes without a resume. A possible earlier attempt needs the original Modal record. Partial RoPE is below the H100 NoPE baseline at **all 74** checks and ends **−0.007555** nats lower. Positions 256–2047 gain **0.007828** nats, with the largest bucket gain at 256–511 (**0.012291**). The final CE change is below the 0.010-nat practical threshold. The benchmark average falls from **44.192% to 43.707%**.
 
@@ -39,8 +39,8 @@ These values come from the trainer at microbatch 20. The cooldown boundary is st
 
 | Run | 0–255 | 256–511 | 512–1023 | 1024–2047 | 256–2047 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/position_bucket_ce.json) | 3.216363 | 3.017374 | 2.977498 | 2.968530 | 2.978070 |
-| [partial_rope50](../runs/partial_rope50/position_bucket_ce.json) | 3.210714 | 3.005083 | 2.967139 | 2.963084 | 2.970243 |
+| [baseline](../submission/runs/baseline/position_bucket_ce.json) | 3.216363 | 3.017374 | 2.977498 | 2.968530 | 2.978070 |
+| [partial_rope50](../submission/runs/partial_rope50/position_bucket_ce.json) | 3.210714 | 3.005083 | 2.967139 | 2.963084 | 2.970243 |
 
 ### Zero-shot benchmarks
 
@@ -48,8 +48,8 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 
 | Run | HellaSwag `acc` / `acc_norm` | PIQA `acc` / `acc_norm` | ARC-Easy `acc` / `acc_norm` | ARC-Challenge `acc` / `acc_norm` | Avg4 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
-| [partial_rope50](../runs/partial_rope50/evaluation.json) | 29.506 / 33.041 | 63.493 / 62.840 | 52.441 / 46.801 | 23.549 / 25.853 | 43.707 |
+| [baseline](../submission/runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
+| [partial_rope50](../submission/runs/partial_rope50/evaluation.json) | 29.506 / 33.041 | 63.493 / 62.840 | 52.441 / 46.801 | 23.549 / 25.853 | 43.707 |
 
 ### Historical L4 evidence and scope
 

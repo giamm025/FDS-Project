@@ -1,0 +1,50 @@
+[
+  {
+    "filename": "data/ultrafineweb_3b/decay_l2.bin",
+    "type": "file",
+    "created_modified": "2026-11-28 16:23:48+01:00",
+    "size": 1802000002
+  },
+  {
+    "filename": "data/ultrafineweb_3b/decay_l3_qa.bin",
+    "type": "file",
+    "created_modified": "2026-11-28 16:29:27+01:00",
+    "size": 602000002
+  },
+  {
+    "filename": "data/ultrafineweb_3b/decay_l3_style.bin",
+    "type": "file",
+    "created_modified": "2026-11-28 16:37:40+01:00",
+    "size": 602000002
+  },
+  {
+    "filename": "data/ultrafineweb_3b/metadata.json",
+    "type": "file",
+    "created_modified": "2026-11-28 16:37:46+01:00",
+    "size": 2626
+  },
+  {
+    "filename": "data/ultrafineweb_3b/prepare.log",
+    "type": "file",
+    "created_modified": "2026-12-02 15:56:48+01:00",
+    "size": 2770993
+  },
+  {
+    "filename": "data/ultrafineweb_3b/stage1_l2.bin",
+    "type": "file",
+    "created_modified": "2026-11-28 16:06:46+01:00",
+    "size": 3000000002
+  },
+  {
+    "filename": "data/ultrafineweb_3b/tokenizer.json",
+    "type": "file",
+    "created_modified": null,
+    "size": 3865175
+  },
+  {
+    "filename": "data/ultrafineweb_3b/val_l2.bin",
+    "type": "file",
+    "created_modified": "2026-11-28 15:38:34+01:00",
+    "size": 10000002
+  }
+]

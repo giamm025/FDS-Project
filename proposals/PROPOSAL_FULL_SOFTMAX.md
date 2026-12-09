@@ -21,8 +21,8 @@ All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [train
 
 | Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/metrics.jsonl) · ReLU² / NoPE / PR360 / linear control | [3.007856965](../runs/baseline/validation_check.json) (20) | 20.243970 | 2,999,910,400 | 2.01642 | 19.30 | 422,537 |
-| [full_softmax](../runs/full_softmax/metrics.jsonl) · Full softmax throughout | [3.005384572](../runs/full_softmax/validation_check.json) (20) | 20.193981 | 2,999,910,400 | 2.08300 | 19.29 | 429,976 |
+| [baseline](../submission/runs/baseline/metrics.jsonl) · ReLU² / NoPE / PR360 / linear control | [3.007856965](../submission/runs/baseline/validation_check.json) (20) | 20.243970 | 2,999,910,400 | 2.01642 | 19.30 | 422,537 |
+| [full_softmax](../submission/runs/full_softmax/metrics.jsonl) · Full softmax throughout | [3.005384572](../submission/runs/full_softmax/validation_check.json) (20) | 20.193981 | 2,999,910,400 | 2.08300 | 19.29 | 429,976 |
 
 The full-vocabulary treatment logs all **32,768** candidates throughout. It was below the PR360 arm at **68 of 74** checks. The large early gap (**3.615719 vs 3.689929** at step 1,500) narrowed around the cooldown transition, and final CE is **−0.002472** nats lower. The measured improvement is below the practical threshold. The benchmark average was **43.949% vs 44.192%**, so retain PR360 as the reference recipe.
 
@@ -39,8 +39,8 @@ These values come from the trainer at microbatch 20. The cooldown boundary is st
 
 | Run | 0–255 | 256–511 | 512–1023 | 1024–2047 | 256–2047 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/position_bucket_ce.json) | 3.216363 | 3.017374 | 2.977498 | 2.968530 | 2.978070 |
-| [full_softmax](../runs/full_softmax/position_bucket_ce.json) | 3.214317 | 3.012896 | 2.974198 | 2.966867 | 2.975537 |
+| [baseline](../submission/runs/baseline/position_bucket_ce.json) | 3.216363 | 3.017374 | 2.977498 | 2.968530 | 2.978070 |
+| [full_softmax](../submission/runs/full_softmax/position_bucket_ce.json) | 3.214317 | 3.012896 | 2.974198 | 2.966867 | 2.975537 |
 
 ### Zero-shot benchmarks
 
@@ -48,8 +48,8 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 
 | Run | HellaSwag `acc` / `acc_norm` | PIQA `acc` / `acc_norm` | ARC-Easy `acc` / `acc_norm` | ARC-Challenge `acc` / `acc_norm` | Avg4 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
-| [full_softmax](../runs/full_softmax/evaluation.json) | 29.765 / 33.001 | 63.874 / 63.275 | 53.493 / 46.801 | 22.355 / 25.427 | 43.949 |
+| [baseline](../submission/runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
+| [full_softmax](../submission/runs/full_softmax/evaluation.json) | 29.765 / 33.001 | 63.874 / 63.275 | 53.493 / 46.801 | 22.355 / 25.427 | 43.949 |
 
 ### Historical pair and remaining work
 

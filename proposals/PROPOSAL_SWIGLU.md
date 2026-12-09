@@ -21,10 +21,10 @@ All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [train
 
 | Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/metrics.jsonl) · ReLU² / NoPE / PR360 / linear control | [3.007856965](../runs/baseline/validation_check.json) (20) | 20.243970 | 2,999,910,400 | 2.01642 | 19.30 | 422,537 |
-| [horizon_lr_control](../runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
-| [ple_scale_none](../runs/ple_scale_none/metrics.jsonl) · Static PLE ×1 control | [3.009510323](../runs/ple_scale_none/validation_check.json) (20) | 20.277468 | 2,999,910,400 | 2.41558 | 19.29 | 418,651 |
-| [swiglu_d2048](../runs/swiglu_d2048/metrics.jsonl) · SwiGLU, width 2,048 | [3.011842333](../runs/swiglu_d2048/validation_check.json) (20) | 20.324811 | 2,999,910,400 | 2.15570 | 19.31 | 397,548 |
+| [baseline](../submission/runs/baseline/metrics.jsonl) · ReLU² / NoPE / PR360 / linear control | [3.007856965](../submission/runs/baseline/validation_check.json) (20) | 20.243970 | 2,999,910,400 | 2.01642 | 19.30 | 422,537 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../submission/runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
+| [ple_scale_none](../submission/runs/ple_scale_none/metrics.jsonl) · Static PLE ×1 control | [3.009510323](../submission/runs/ple_scale_none/validation_check.json) (20) | 20.277468 | 2,999,910,400 | 2.41558 | 19.29 | 418,651 |
+| [swiglu_d2048](../submission/runs/swiglu_d2048/metrics.jsonl) · SwiGLU, width 2,048 | [3.011842333](../submission/runs/swiglu_d2048/validation_check.json) (20) | 20.324811 | 2,999,910,400 | 2.15570 | 19.31 | 397,548 |
 
 SwiGLU finishes **+0.003985** nats above the downloaded H100 PR360 baseline, **+0.003703** above the Horizon batch-20 recheck and **+0.002332** above the PLE-scale control. The validation curves end close together. The SwiGLU benchmark average of **44.022%** is below all three controls. The results are inconclusive under ±0.010 nats and support keeping ReLU² as the reference.
 
@@ -43,10 +43,10 @@ These values come from the trainer at microbatch 20. The cooldown boundary is st
 
 | Run | 0–255 | 256–511 | 512–1023 | 1024–2047 | 256–2047 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/position_bucket_ce.json) | 3.216363 | 3.017374 | 2.977498 | 2.968530 | 2.978070 |
-| [horizon_lr_control](../runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
-| [ple_scale_none](../runs/ple_scale_none/position_bucket_ce.json) | 3.220392 | 3.015897 | 2.978799 | 2.970549 | 2.979384 |
-| [swiglu_d2048](../runs/swiglu_d2048/position_bucket_ce.json) | 3.222441 | 3.014279 | 2.985603 | 2.971703 | 2.981757 |
+| [baseline](../submission/runs/baseline/position_bucket_ce.json) | 3.216363 | 3.017374 | 2.977498 | 2.968530 | 2.978070 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
+| [ple_scale_none](../submission/runs/ple_scale_none/position_bucket_ce.json) | 3.220392 | 3.015897 | 2.978799 | 2.970549 | 2.979384 |
+| [swiglu_d2048](../submission/runs/swiglu_d2048/position_bucket_ce.json) | 3.222441 | 3.014279 | 2.985603 | 2.971703 | 2.981757 |
 
 ### Zero-shot benchmarks
 
@@ -54,10 +54,10 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 
 | Run | HellaSwag `acc` / `acc_norm` | PIQA `acc` / `acc_norm` | ARC-Easy `acc` / `acc_norm` | ARC-Challenge `acc` / `acc_norm` | Avg4 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
-| [horizon_lr_control](../runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
-| [ple_scale_none](../runs/ple_scale_none/evaluation.json) | 29.367 / 33.240 | 63.928 / 62.840 | 54.377 / 46.633 | 21.587 / 26.109 | 44.414 |
-| [swiglu_d2048](../runs/swiglu_d2048/evaluation.json) | 29.715 / 32.762 | 64.363 / 63.874 | 53.451 / 45.875 | 23.038 / 25.512 | 44.022 |
+| [baseline](../submission/runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
+| [ple_scale_none](../submission/runs/ple_scale_none/evaluation.json) | 29.367 / 33.240 | 63.928 / 62.840 | 54.377 / 46.633 | 21.587 / 26.109 | 44.414 |
+| [swiglu_d2048](../submission/runs/swiglu_d2048/evaluation.json) | 29.715 / 32.762 | 64.363 / 63.874 | 53.451 / 45.875 | 23.038 / 25.512 | 44.022 |
 
 ### Historical evidence and remaining work
 

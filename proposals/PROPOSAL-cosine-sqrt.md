@@ -22,11 +22,11 @@ All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [train
 
 | Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/metrics.jsonl) · ReLU² / NoPE / PR360 / linear control | [3.007856965](../runs/baseline/validation_check.json) (20) | 20.243970 | 2,999,910,400 | 2.01642 | 19.30 | 422,537 |
-| [cooldown_cosine](../runs/cooldown_cosine/metrics.jsonl) · Cosine cooldown | [3.012314565](../runs/cooldown_cosine/validation_check.json) (20) | 20.334411 | 899,973,120 | 0.66176 | 19.29 | 423,204 |
-| [cooldown_sqrt](../runs/cooldown_sqrt/metrics.jsonl) · Square-root cooldown | [3.006476246](../runs/cooldown_sqrt/validation_check.json) (20) | 20.216038 | 899,973,120 | 0.64917 | 19.29 | 435,336 |
+| [baseline](../submission/runs/baseline/metrics.jsonl) · ReLU² / NoPE / PR360 / linear control | [3.007856965](../submission/runs/baseline/validation_check.json) (20) | 20.243970 | 2,999,910,400 | 2.01642 | 19.30 | 422,537 |
+| [cooldown_cosine](../submission/runs/cooldown_cosine/metrics.jsonl) · Cosine cooldown | [3.012314565](../submission/runs/cooldown_cosine/validation_check.json) (20) | 20.334411 | 899,973,120 | 0.66176 | 19.29 | 423,204 |
+| [cooldown_sqrt](../submission/runs/cooldown_sqrt/metrics.jsonl) · Square-root cooldown | [3.006476246](../submission/runs/cooldown_sqrt/validation_check.json) (20) | 20.216038 | 899,973,120 | 0.64917 | 19.29 | 435,336 |
 
-Both branches record `/vol/runs/track_a_control_h100/stage1_end.pt` as the step-12,817 resume source and inherit **2,099,937,280** targets. Each logs **899,973,120** new targets. The corresponding downloaded [baseline stem](../runs/baseline/stage1_end.pt) hashes to `c0e506631f9515908b3b32b65c84648e1821a79183298c85f8baf2328e956f3b`. The branch logs record the source path. A launch-time SHA or preserved Modal record would independently establish the bytes used by both workers. The linear baseline is the completed parent trajectory.
+Both branches record `/vol/runs/track_a_control_h100/stage1_end.pt` as the step-12,817 resume source and inherit **2,099,937,280** targets. Each logs **899,973,120** new targets. The corresponding locally downloaded stem, `runs/baseline/stage1_end.pt`, hashes to `c0e506631f9515908b3b32b65c84648e1821a79183298c85f8baf2328e956f3b`. A launch-time SHA or preserved Modal record would independently establish the bytes used by both workers. The linear baseline is the completed parent trajectory. [Current H100 cooldown lineage](../MISSING_DATA.md#evidence-to-retrieve)
 
 Square-root stayed below linear at **all 23** common evaluations and ends **−0.001381** nats lower. Cosine finishes **+0.004458** nats higher after briefly passing linear during cooldown. Both differences fall inside the inconclusive range. The blank pre-cooldown cells in the CSV reflect the branches' start at step 12,817.
 
@@ -44,9 +44,9 @@ These values come from the trainer at microbatch 20. The cooldown boundary is st
 
 | Run | 0–255 | 256–511 | 512–1023 | 1024–2047 | 256–2047 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/position_bucket_ce.json) | 3.216363 | 3.017374 | 2.977498 | 2.968530 | 2.978070 |
-| [cooldown_cosine](../runs/cooldown_cosine/position_bucket_ce.json) | 3.220817 | 3.022272 | 2.981835 | 2.972939 | 2.982528 |
-| [cooldown_sqrt](../runs/cooldown_sqrt/position_bucket_ce.json) | 3.214560 | 3.015845 | 2.976617 | 2.967043 | 2.976750 |
+| [baseline](../submission/runs/baseline/position_bucket_ce.json) | 3.216363 | 3.017374 | 2.977498 | 2.968530 | 2.978070 |
+| [cooldown_cosine](../submission/runs/cooldown_cosine/position_bucket_ce.json) | 3.220817 | 3.022272 | 2.981835 | 2.972939 | 2.982528 |
+| [cooldown_sqrt](../submission/runs/cooldown_sqrt/position_bucket_ce.json) | 3.214560 | 3.015845 | 2.976617 | 2.967043 | 2.976750 |
 
 ### Zero-shot benchmarks
 
@@ -54,9 +54,9 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 
 | Run | HellaSwag `acc` / `acc_norm` | PIQA `acc` / `acc_norm` | ARC-Easy `acc` / `acc_norm` | ARC-Challenge `acc` / `acc_norm` | Avg4 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
-| [cooldown_cosine](../runs/cooldown_cosine/evaluation.json) | 29.506 / 32.693 | 63.983 / 63.765 | 53.072 / 48.232 | 22.867 / 26.536 | 44.071 |
-| [cooldown_sqrt](../runs/cooldown_sqrt/evaluation.json) | 29.715 / 32.962 | 64.472 / 63.874 | 52.988 / 47.854 | 23.549 / 26.451 | 44.218 |
+| [baseline](../submission/runs/baseline/evaluation.json) | 29.606 / 33.091 | 64.581 / 63.547 | 52.988 / 47.896 | 23.294 / 26.109 | 44.192 |
+| [cooldown_cosine](../submission/runs/cooldown_cosine/evaluation.json) | 29.506 / 32.693 | 63.983 / 63.765 | 53.072 / 48.232 | 22.867 / 26.536 | 44.071 |
+| [cooldown_sqrt](../submission/runs/cooldown_sqrt/evaluation.json) | 29.715 / 32.962 | 64.472 / 63.874 | 52.988 / 47.854 | 23.549 / 26.451 | 44.218 |
 
 ### Historical cooldown runs and scope
 

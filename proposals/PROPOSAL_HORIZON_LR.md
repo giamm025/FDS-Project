@@ -22,11 +22,11 @@ All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [train
 
 | Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [horizon_lr_control](../runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
-| [horizon_lr_adamw_x4](../runs/horizon_lr_adamw_x4/metrics.jsonl) · AdamW 4× / Muon 1× | [2.989155143](../runs/horizon_lr_adamw_x4/validation_check.json) (20) | 19.868889 | 2,999,910,400 | 2.08744 | 19.29 | 430,377 |
-| [horizon_lr_x4](../runs/horizon_lr_x4/metrics.jsonl) · AdamW 4× / Muon 4× | [2.994690834](../runs/horizon_lr_x4/validation_check.json) (1) | 19.979182 | 2,999,910,400 | 1.89717 | 19.29 | 429,349 |
-| [horizon_lr_muon_x4](../runs/horizon_lr_muon_x4/metrics.jsonl) · AdamW 1× / Muon 4× | [3.019187573](../runs/horizon_lr_muon_x4/validation_check.json) (1) | 20.474651 | ≥3,119,513,600 | ≥2.05302 | 19.29 | 423,612 |
-| [ablation_a1_muon_2x](../runs/ablation_a1_muon_2x/metrics.jsonl) · AdamW 1× / Muon 2× | [3.002951153](../runs/ablation_a1_muon_2x/validation_check.json) (20) | 20.144900 | 2,999,910,400 | 1.97818 | 19.29 | 434,768 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../submission/runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
+| [horizon_lr_adamw_x4](../submission/runs/horizon_lr_adamw_x4/metrics.jsonl) · AdamW 4× / Muon 1× | [2.989155143](../submission/runs/horizon_lr_adamw_x4/validation_check.json) (20) | 19.868889 | 2,999,910,400 | 2.08744 | 19.29 | 430,377 |
+| [horizon_lr_x4](../submission/runs/horizon_lr_x4/metrics.jsonl) · AdamW 4× / Muon 4× | [2.994690834](../submission/runs/horizon_lr_x4/validation_check.json) (1) | 19.979182 | 2,999,910,400 | 1.89717 | 19.29 | 429,349 |
+| [horizon_lr_muon_x4](../submission/runs/horizon_lr_muon_x4/metrics.jsonl) · AdamW 1× / Muon 4× | [3.019187573](../submission/runs/horizon_lr_muon_x4/validation_check.json) (1) | 20.474651 | ≥3,119,513,600 | ≥2.05302 | 19.29 | 423,612 |
+| [ablation_a1_muon_2x](../submission/runs/ablation_a1_muon_2x/metrics.jsonl) · AdamW 1× / Muon 2× | [3.002951153](../submission/runs/ablation_a1_muon_2x/validation_check.json) (20) | 20.144900 | 2,999,910,400 | 1.97818 | 19.29 | 434,768 |
 
 Relative to the batch-20 Horizon control recheck, the final CE deltas are **−0.018984** (AdamW-only 4×), **−0.013448** (joint 4×), **−0.005188** (Muon-only 2×), and **+0.011049** (Muon-only 4×). The joint 4× run had the highest benchmark average of the 16 downloaded runs (**44.851%**). The Muon-only 4× run leads the control by **0.014899** at step 1,500 and trails by **0.011049** at final. Its first segment logged through step 12,730 and restarted from step 12,000, so it trained on at least 119,603,200 replayed targets. The archived batch-1 evaluations of the joint and Muon-only arms agree with their batch-20 trainer endpoints to less than `5e-8` nats.
 
@@ -46,11 +46,11 @@ These values come from the trainer at microbatch 20. The cooldown boundary is st
 
 | Run | 0–255 | 256–511 | 512–1023 | 1024–2047 | 256–2047 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [horizon_lr_control](../runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
-| [horizon_lr_adamw_x4](../runs/horizon_lr_adamw_x4/position_bucket_ce.json) | 3.198796 | 2.988334 | 2.961018 | 2.951019 | 2.959206 |
-| [horizon_lr_x4](../runs/horizon_lr_x4/position_bucket_ce.json) | 3.197484 | 2.997804 | 2.963327 | 2.958896 | 2.965720 |
-| [horizon_lr_muon_x4](../runs/horizon_lr_muon_x4/position_bucket_ce.json) | 3.236671 | 3.023814 | 2.986105 | 2.980202 | 2.988119 |
-| [ablation_a1_muon_2x](../runs/ablation_a1_muon_2x/position_bucket_ce.json) | 3.211988 | 3.014657 | 2.970487 | 2.963998 | 2.973089 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
+| [horizon_lr_adamw_x4](../submission/runs/horizon_lr_adamw_x4/position_bucket_ce.json) | 3.198796 | 2.988334 | 2.961018 | 2.951019 | 2.959206 |
+| [horizon_lr_x4](../submission/runs/horizon_lr_x4/position_bucket_ce.json) | 3.197484 | 2.997804 | 2.963327 | 2.958896 | 2.965720 |
+| [horizon_lr_muon_x4](../submission/runs/horizon_lr_muon_x4/position_bucket_ce.json) | 3.236671 | 3.023814 | 2.986105 | 2.980202 | 2.988119 |
+| [ablation_a1_muon_2x](../submission/runs/ablation_a1_muon_2x/position_bucket_ce.json) | 3.211988 | 3.014657 | 2.970487 | 2.963998 | 2.973089 |
 
 ### Zero-shot benchmarks
 
@@ -58,11 +58,11 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 
 | Run | HellaSwag `acc` / `acc_norm` | PIQA `acc` / `acc_norm` | ARC-Easy `acc` / `acc_norm` | ARC-Challenge `acc` / `acc_norm` | Avg4 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [horizon_lr_control](../runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
-| [horizon_lr_adamw_x4](../runs/horizon_lr_adamw_x4/evaluation.json) | 30.104 / 33.380 | 64.037 / 62.786 | 52.988 / 46.465 | 22.355 / 25.768 | 44.043 |
-| [horizon_lr_x4](../runs/horizon_lr_x4/evaluation.json) | 29.884 / 33.280 | 64.581 / 63.819 | 55.177 / 48.022 | 22.696 / 26.365 | 44.851 |
-| [horizon_lr_muon_x4](../runs/horizon_lr_muon_x4/evaluation.json) | 29.536 / 33.031 | 63.439 / 62.949 | 54.040 / 47.854 | 23.805 / 26.451 | 44.240 |
-| [ablation_a1_muon_2x](../runs/ablation_a1_muon_2x/evaluation.json) | 29.626 / 32.713 | 63.656 / 62.731 | 54.798 / 48.990 | 22.696 / 24.573 | 43.935 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
+| [horizon_lr_adamw_x4](../submission/runs/horizon_lr_adamw_x4/evaluation.json) | 30.104 / 33.380 | 64.037 / 62.786 | 52.988 / 46.465 | 22.355 / 25.768 | 44.043 |
+| [horizon_lr_x4](../submission/runs/horizon_lr_x4/evaluation.json) | 29.884 / 33.280 | 64.581 / 63.819 | 55.177 / 48.022 | 22.696 / 26.365 | 44.851 |
+| [horizon_lr_muon_x4](../submission/runs/horizon_lr_muon_x4/evaluation.json) | 29.536 / 33.031 | 63.439 / 62.949 | 54.040 / 47.854 | 23.805 / 26.451 | 44.240 |
+| [ablation_a1_muon_2x](../submission/runs/ablation_a1_muon_2x/evaluation.json) | 29.626 / 32.713 | 63.656 / 62.731 | 54.798 / 48.990 | 22.696 / 24.573 | 43.935 |
 
 ### Historical 1,500-step Horizon pilots
 
@@ -75,7 +75,7 @@ All four started from random weights with seed `1337`, shared data fingerprint `
 | `horizon_lr_pilot_x2_5` | `0.0015 / 0.0020` | 3.464899465 | 0.34195 | 19.29 |
 | `horizon_lr_pilot_x4` | `0.0024 / 0.0032` | 3.445844010 | 0.35718 | 19.29 |
 
-The pilot rows above come from a prior audit. Their raw artifacts and the 1,500-step prepared manifest are outside the current download. Drop the deferred AdamW-only pilot. Keep the Muon-only restart in the cost and exposure ledger. Recover the old step-12,000 `latest.pt` checksum, exit reason and any unlogged tail if available. A clean repeat is conditional on claiming an exact-exposure Muon-4× effect. [Remaining evidence and decisions](../MISSING_DATA.md)
+The Horizon control and joint-4× checkpoint bytes match the archived evaluator hashes. The December 8 control rerun exactly reproduces batch-20 CE **3.008138969540596**. Original training job IDs for those two runs remain unavailable after the owner lookup. The pilot rows represent historical work, with raw artifacts and the short-corpus manifest outside the current download. Drop the deferred AdamW-only pilot. Keep the Muon-only restart and its documented exposure and time lower bounds. A clean repeat is conditional on claiming an exact-exposure Muon-4× effect. [Control recheck](../submission/runs/horizon_lr_control/evaluations/2026-12-08/validation_check.json) · [Comparator provenance](../submission/evidence/modal/teammate_2026-12-08/PROVENANCE.md)
 
 ## Training commands
 

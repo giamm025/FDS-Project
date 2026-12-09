@@ -2,6 +2,8 @@
 
 **Selected Track A result: 4× AdamW with baseline Muon.** The selected run reached **2.989155** frozen validation CE at **146,496,016** parameters, a **0.018984-nat** gain over the batch-20 Horizon control. The joint 4× ablation isolates the effect of restoring baseline Muon while AdamW stays fixed. Full MHA had the lowest screening CE (**2.984171**) and adds **6.04%** parameters. Both completed the exact 3B budget with no logged replay on one H100. Instructor acceptance of the H100 evidence remains open. [AdamW proposal](PROPOSAL_ADAM.md) · [MHA proposal](PROPOSAL_MHA_KV8.md) · [Remaining work](../MISSING_DATA.md)
 
+The final report and light run archives collect the selected result and the nine experiment families. The closeout treats proposed follow-ups as optional unless needed for a stronger claim or requested by the instructor. [Submission index](../submission/README.md) · [Evidence closeout](../submission/PENDING_EVIDENCE.md)
+
 ## Team and common protocol
 
 - **Team / authors** — Daniele Zu (2114393), Lorenzo Mercuri (2145783), Filippo Pierbattisti (2114213), Francesco Giammaria (2108040).
@@ -15,7 +17,7 @@
 
 ## Data provenance
 
-All 16 downloaded runs log `/vol/data/ultrafineweb_3b` with fingerprint `2d5d8bebb022b2b7b1d29259c5c4b852140409f234f2c67b5bb5ac70982d57b3`. The prepared shards and manifests are outside this checkout. The SHA256s below are from earlier recoveries. The supplied preparation defaults pin English Ultra-FineWeb L2 to `openbmb/Ultra-FineWeb@02c85641e3d19a854be2e09139c25adaa9518063` (split `en`) and English Ultra-FineWeb-L3 QA and Multi-Style Synthetic to `openbmb/Ultra-FineWeb-L3@bc3b1ba986fcaef6871b9790a413b16267c2de0f` (split `train`). Cross-source and benchmark exact/near-duplicate leakage checks are **Missing locally**. The intended full curriculum begins with L2 only, switches at `1,499,955,200` targets to `75/12.5/12.5%` L2/QA/style, then at `2,099,937,280` targets to `50/25/25%`. [Preparation source](../prepare_data.py)
+All 16 downloaded runs log `/vol/data/ultrafineweb_3b` with fingerprint `2d5d8bebb022b2b7b1d29259c5c4b852140409f234f2c67b5bb5ac70982d57b3`. The prepared shards are outside this checkout. December 8 audits verified the live selected-run shard hashes, found exact training overlap on **8,987 of 262,144** frozen validation targets, and measured matching benchmark passages in all four pinned task splits. The passage audit has limited sensitivity and cannot establish full-item or answer leakage. The supplied preparation defaults pin English Ultra-FineWeb L2 to `openbmb/Ultra-FineWeb@02c85641e3d19a854be2e09139c25adaa9518063` (split `en`) and English Ultra-FineWeb-L3 QA and Multi-Style Synthetic to `openbmb/Ultra-FineWeb-L3@bc3b1ba986fcaef6871b9790a413b16267c2de0f` (split `train`). The full curriculum begins with L2 only, switches at `1,499,955,200` targets to `75/12.5/12.5%` L2/QA/style, then at `2,099,937,280` targets to `50/25/25%`. [Preparation source](../prepare_data.py) · [Overlap findings](../submission/evidence/PASSAGE_AUDIT.md)
 
 | Corpus and use | Recorded `data_fingerprint` | Prepared `metadata.json` file SHA256 |
 |---|---|---|
@@ -71,22 +73,22 @@ All downloaded final checkpoints represent **2,999,910,400 targets** at step **1
 
 | Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/metrics.jsonl) · ReLU² / NoPE / PR360 / linear control | [3.007856965](../runs/baseline/validation_check.json) (20) | 20.243970 | 2,999,910,400 | 2.01642 | 19.30 | 422,537 |
-| [horizon_lr_control](../runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
-| [ablation_a3_mha_kv8](../runs/ablation_a3_mha_kv8/metrics.jsonl) · Full MHA, 8 KV heads | [2.984170757](../runs/ablation_a3_mha_kv8/validation_check.json) (20) | 19.770101 | 2,999,910,400 | 2.07546 | 21.00 | 389,705 |
-| [horizon_lr_adamw_x4](../runs/horizon_lr_adamw_x4/metrics.jsonl) · AdamW 4× / Muon 1× | [2.989155143](../runs/horizon_lr_adamw_x4/validation_check.json) (20) | 19.868889 | 2,999,910,400 | 2.08744 | 19.29 | 430,377 |
-| [horizon_lr_x4](../runs/horizon_lr_x4/metrics.jsonl) · AdamW 4× / Muon 4× | [2.994690834](../runs/horizon_lr_x4/validation_check.json) (1) | 19.979182 | 2,999,910,400 | 1.89717 | 19.29 | 429,349 |
-| [ple_scale_d_model](../runs/ple_scale_d_model/metrics.jsonl) · Static PLE ×√640 | [2.995970488](../runs/ple_scale_d_model/validation_check.json) (20) | 20.004765 | ≥3,268,608,000 | ≥2.27124 | 19.29 | 429,859 |
-| [ablation_a4_ple_pre_norm](../runs/ablation_a4_ple_pre_norm/metrics.jsonl) · PLE pre-norm | [2.998088904](../runs/ablation_a4_ple_pre_norm/validation_check.json) (20) | 20.047188 | 2,999,910,400 | 2.01614 | 19.30 | 418,375 |
-| [ablation_a2_ple_scale_ple_dim](../runs/ablation_a2_ple_scale_ple_dim/metrics.jsonl) · Static PLE ×8 | [2.999326475](../runs/ablation_a2_ple_scale_ple_dim/validation_check.json) (20) | 20.072013 | 2,999,910,400 | 2.18410 | 19.29 | 425,759 |
-| [partial_rope50](../runs/partial_rope50/metrics.jsonl) · 50% global RoPE | [3.000301622](../runs/partial_rope50/validation_check.json) (20) | 20.091596 | 2,999,910,400 | 2.12244 | 19.30 | 425,731 |
-| [ablation_a1_muon_2x](../runs/ablation_a1_muon_2x/metrics.jsonl) · AdamW 1× / Muon 2× | [3.002951153](../runs/ablation_a1_muon_2x/validation_check.json) (20) | 20.144900 | 2,999,910,400 | 1.97818 | 19.29 | 434,768 |
-| [full_softmax](../runs/full_softmax/metrics.jsonl) · Full softmax throughout | [3.005384572](../runs/full_softmax/validation_check.json) (20) | 20.193981 | 2,999,910,400 | 2.08300 | 19.29 | 429,976 |
-| [cooldown_sqrt](../runs/cooldown_sqrt/metrics.jsonl) · Square-root cooldown | [3.006476246](../runs/cooldown_sqrt/validation_check.json) (20) | 20.216038 | 899,973,120 | 0.64917 | 19.29 | 435,336 |
-| [ple_scale_none](../runs/ple_scale_none/metrics.jsonl) · Static PLE ×1 control | [3.009510323](../runs/ple_scale_none/validation_check.json) (20) | 20.277468 | 2,999,910,400 | 2.41558 | 19.29 | 418,651 |
-| [swiglu_d2048](../runs/swiglu_d2048/metrics.jsonl) · SwiGLU, width 2,048 | [3.011842333](../runs/swiglu_d2048/validation_check.json) (20) | 20.324811 | 2,999,910,400 | 2.15570 | 19.31 | 397,548 |
-| [cooldown_cosine](../runs/cooldown_cosine/metrics.jsonl) · Cosine cooldown | [3.012314565](../runs/cooldown_cosine/validation_check.json) (20) | 20.334411 | 899,973,120 | 0.66176 | 19.29 | 423,204 |
-| [horizon_lr_muon_x4](../runs/horizon_lr_muon_x4/metrics.jsonl) · AdamW 1× / Muon 4× | [3.019187573](../runs/horizon_lr_muon_x4/validation_check.json) (1) | 20.474651 | ≥3,119,513,600 | ≥2.05302 | 19.29 | 423,612 |
+| [baseline](../submission/runs/baseline/metrics.jsonl) · ReLU² / NoPE / PR360 / linear control | [3.007856965](../submission/runs/baseline/validation_check.json) (20) | 20.243970 | 2,999,910,400 | 2.01642 | 19.30 | 422,537 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../submission/runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
+| [ablation_a3_mha_kv8](../submission/runs/ablation_a3_mha_kv8/metrics.jsonl) · Full MHA, 8 KV heads | [2.984170757](../submission/runs/ablation_a3_mha_kv8/validation_check.json) (20) | 19.770101 | 2,999,910,400 | 2.07546 | 21.00 | 389,705 |
+| [horizon_lr_adamw_x4](../submission/runs/horizon_lr_adamw_x4/metrics.jsonl) · AdamW 4× / Muon 1× | [2.989155143](../submission/runs/horizon_lr_adamw_x4/validation_check.json) (20) | 19.868889 | 2,999,910,400 | 2.08744 | 19.29 | 430,377 |
+| [horizon_lr_x4](../submission/runs/horizon_lr_x4/metrics.jsonl) · AdamW 4× / Muon 4× | [2.994690834](../submission/runs/horizon_lr_x4/validation_check.json) (1) | 19.979182 | 2,999,910,400 | 1.89717 | 19.29 | 429,349 |
+| [ple_scale_d_model](../submission/runs/ple_scale_d_model/metrics.jsonl) · Static PLE ×√640 | [2.995970488](../submission/runs/ple_scale_d_model/validation_check.json) (20) | 20.004765 | ≥3,268,608,000 | ≥2.27124 | 19.29 | 429,859 |
+| [ablation_a4_ple_pre_norm](../submission/runs/ablation_a4_ple_pre_norm/metrics.jsonl) · PLE pre-norm | [2.998088904](../submission/runs/ablation_a4_ple_pre_norm/validation_check.json) (20) | 20.047188 | 2,999,910,400 | 2.01614 | 19.30 | 418,375 |
+| [ablation_a2_ple_scale_ple_dim](../submission/runs/ablation_a2_ple_scale_ple_dim/metrics.jsonl) · Static PLE ×8 | [2.999326475](../submission/runs/ablation_a2_ple_scale_ple_dim/validation_check.json) (20) | 20.072013 | 2,999,910,400 | 2.18410 | 19.29 | 425,759 |
+| [partial_rope50](../submission/runs/partial_rope50/metrics.jsonl) · 50% global RoPE | [3.000301622](../submission/runs/partial_rope50/validation_check.json) (20) | 20.091596 | 2,999,910,400 | 2.12244 | 19.30 | 425,731 |
+| [ablation_a1_muon_2x](../submission/runs/ablation_a1_muon_2x/metrics.jsonl) · AdamW 1× / Muon 2× | [3.002951153](../submission/runs/ablation_a1_muon_2x/validation_check.json) (20) | 20.144900 | 2,999,910,400 | 1.97818 | 19.29 | 434,768 |
+| [full_softmax](../submission/runs/full_softmax/metrics.jsonl) · Full softmax throughout | [3.005384572](../submission/runs/full_softmax/validation_check.json) (20) | 20.193981 | 2,999,910,400 | 2.08300 | 19.29 | 429,976 |
+| [cooldown_sqrt](../submission/runs/cooldown_sqrt/metrics.jsonl) · Square-root cooldown | [3.006476246](../submission/runs/cooldown_sqrt/validation_check.json) (20) | 20.216038 | 899,973,120 | 0.64917 | 19.29 | 435,336 |
+| [ple_scale_none](../submission/runs/ple_scale_none/metrics.jsonl) · Static PLE ×1 control | [3.009510323](../submission/runs/ple_scale_none/validation_check.json) (20) | 20.277468 | 2,999,910,400 | 2.41558 | 19.29 | 418,651 |
+| [swiglu_d2048](../submission/runs/swiglu_d2048/metrics.jsonl) · SwiGLU, width 2,048 | [3.011842333](../submission/runs/swiglu_d2048/validation_check.json) (20) | 20.324811 | 2,999,910,400 | 2.15570 | 19.31 | 397,548 |
+| [cooldown_cosine](../submission/runs/cooldown_cosine/metrics.jsonl) · Cosine cooldown | [3.012314565](../submission/runs/cooldown_cosine/validation_check.json) (20) | 20.334411 | 899,973,120 | 0.66176 | 19.29 | 423,204 |
+| [horizon_lr_muon_x4](../submission/runs/horizon_lr_muon_x4/metrics.jsonl) · AdamW 1× / Muon 4× | [3.019187573](../submission/runs/horizon_lr_muon_x4/validation_check.json) (1) | 20.474651 | ≥3,119,513,600 | ≥2.05302 | 19.29 | 423,612 |
 
 ### Validation curves
 
@@ -129,22 +131,22 @@ Scores are percentages. `Avg4` is the unweighted mean of the four protocol headl
 
 | Run | HellaSwag `acc_norm` | PIQA `acc` | ARC-Easy `acc` | ARC-Challenge `acc_norm` | Avg4 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [baseline](../runs/baseline/evaluation.json) | 33.091 | 64.581 | 52.988 | 26.109 | 44.192 |
-| [horizon_lr_control](../runs/horizon_lr_control/evaluation.json) | 33.031 | 64.255 | 54.461 | 26.195 | 44.485 |
-| [ablation_a3_mha_kv8](../runs/ablation_a3_mha_kv8/evaluation.json) | 33.489 | 64.091 | 54.545 | 26.621 | 44.687 |
-| [horizon_lr_adamw_x4](../runs/horizon_lr_adamw_x4/evaluation.json) | 33.380 | 64.037 | 52.988 | 25.768 | 44.043 |
-| [horizon_lr_x4](../runs/horizon_lr_x4/evaluation.json) | 33.280 | 64.581 | 55.177 | 26.365 | 44.851 |
-| [ple_scale_d_model](../runs/ple_scale_d_model/evaluation.json) | 33.469 | 63.711 | 53.872 | 25.853 | 44.226 |
-| [ablation_a4_ple_pre_norm](../runs/ablation_a4_ple_pre_norm/evaluation.json) | 33.509 | 63.003 | 53.451 | 25.341 | 43.826 |
-| [ablation_a2_ple_scale_ple_dim](../runs/ablation_a2_ple_scale_ple_dim/evaluation.json) | 33.161 | 64.581 | 53.577 | 25.597 | 44.229 |
-| [partial_rope50](../runs/partial_rope50/evaluation.json) | 33.041 | 63.493 | 52.441 | 25.853 | 43.707 |
-| [ablation_a1_muon_2x](../runs/ablation_a1_muon_2x/evaluation.json) | 32.713 | 63.656 | 54.798 | 24.573 | 43.935 |
-| [full_softmax](../runs/full_softmax/evaluation.json) | 33.001 | 63.874 | 53.493 | 25.427 | 43.949 |
-| [cooldown_sqrt](../runs/cooldown_sqrt/evaluation.json) | 32.962 | 64.472 | 52.988 | 26.451 | 44.218 |
-| [ple_scale_none](../runs/ple_scale_none/evaluation.json) | 33.240 | 63.928 | 54.377 | 26.109 | 44.414 |
-| [swiglu_d2048](../runs/swiglu_d2048/evaluation.json) | 32.762 | 64.363 | 53.451 | 25.512 | 44.022 |
-| [cooldown_cosine](../runs/cooldown_cosine/evaluation.json) | 32.693 | 63.983 | 53.072 | 26.536 | 44.071 |
-| [horizon_lr_muon_x4](../runs/horizon_lr_muon_x4/evaluation.json) | 33.031 | 63.439 | 54.040 | 26.451 | 44.240 |
+| [baseline](../submission/runs/baseline/evaluation.json) | 33.091 | 64.581 | 52.988 | 26.109 | 44.192 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/evaluation.json) | 33.031 | 64.255 | 54.461 | 26.195 | 44.485 |
+| [ablation_a3_mha_kv8](../submission/runs/ablation_a3_mha_kv8/evaluation.json) | 33.489 | 64.091 | 54.545 | 26.621 | 44.687 |
+| [horizon_lr_adamw_x4](../submission/runs/horizon_lr_adamw_x4/evaluation.json) | 33.380 | 64.037 | 52.988 | 25.768 | 44.043 |
+| [horizon_lr_x4](../submission/runs/horizon_lr_x4/evaluation.json) | 33.280 | 64.581 | 55.177 | 26.365 | 44.851 |
+| [ple_scale_d_model](../submission/runs/ple_scale_d_model/evaluation.json) | 33.469 | 63.711 | 53.872 | 25.853 | 44.226 |
+| [ablation_a4_ple_pre_norm](../submission/runs/ablation_a4_ple_pre_norm/evaluation.json) | 33.509 | 63.003 | 53.451 | 25.341 | 43.826 |
+| [ablation_a2_ple_scale_ple_dim](../submission/runs/ablation_a2_ple_scale_ple_dim/evaluation.json) | 33.161 | 64.581 | 53.577 | 25.597 | 44.229 |
+| [partial_rope50](../submission/runs/partial_rope50/evaluation.json) | 33.041 | 63.493 | 52.441 | 25.853 | 43.707 |
+| [ablation_a1_muon_2x](../submission/runs/ablation_a1_muon_2x/evaluation.json) | 32.713 | 63.656 | 54.798 | 24.573 | 43.935 |
+| [full_softmax](../submission/runs/full_softmax/evaluation.json) | 33.001 | 63.874 | 53.493 | 25.427 | 43.949 |
+| [cooldown_sqrt](../submission/runs/cooldown_sqrt/evaluation.json) | 32.962 | 64.472 | 52.988 | 26.451 | 44.218 |
+| [ple_scale_none](../submission/runs/ple_scale_none/evaluation.json) | 33.240 | 63.928 | 54.377 | 26.109 | 44.414 |
+| [swiglu_d2048](../submission/runs/swiglu_d2048/evaluation.json) | 32.762 | 64.363 | 53.451 | 25.512 | 44.022 |
+| [cooldown_cosine](../submission/runs/cooldown_cosine/evaluation.json) | 32.693 | 63.983 | 53.072 | 26.536 | 44.071 |
+| [horizon_lr_muon_x4](../submission/runs/horizon_lr_muon_x4/evaluation.json) | 33.031 | 63.439 | 54.040 | 26.451 | 44.240 |
 
 ## Final artifacts and reproduction
 
@@ -154,22 +156,22 @@ The SHA256 of each downloaded `final_l3_mix.pt` matches its frozen validation an
 
 | Local run | Run directory in evaluator | Final checkpoint SHA256 |
 | --- | --- | --- |
-| [baseline](../runs/baseline/env.txt) | `/vol/runs/track_a_control_h100` | `52d3d14cfed8684114f3de392d9b0c0a594befa73232dab52cefd375592275a0` |
-| [horizon_lr_control](../runs/horizon_lr_control/env.txt) | `modal_runs/horizon_lr_control` | `743bb1e8f373120185ec2c61ab60e7eb501ee18ef1e14231f181fb9b01c153b1` |
-| [ablation_a3_mha_kv8](../runs/ablation_a3_mha_kv8/env.txt) | `/vol/runs/ablation_a3_mha_kv8` | `fba59f92b2b7253afd2bcf75457b4c601aba77eef56b52713e62800279fc7563` |
-| [horizon_lr_adamw_x4](../runs/horizon_lr_adamw_x4/env.txt) | `/vol/runs/horizon_lr_adamw_x4` | `c223849c0d1862b7b9d4e6b0ba1e15b64e1a4482c8c1ba0d9141497bed6ab793` |
-| [horizon_lr_x4](../runs/horizon_lr_x4/env.txt) | `modal_runs/horizon_lr_x4` | `5e2323910cbc83694f291af96f5ab4cefe6995f0ff7d6ba7be67860167ab42e4` |
-| [ple_scale_d_model](../runs/ple_scale_d_model/env.txt) | `/vol/runs/track_a_ple_scale_d_model` | `e35290cb00ab0bc3bf92813091ebd143d74a0f7ad424a880777c92c82c9369a5` |
-| [ablation_a4_ple_pre_norm](../runs/ablation_a4_ple_pre_norm/env.txt) | `/vol/runs/ablation_a4_ple_pre_norm` | `60e00ccc0c44de0cb8778d39d8ca55631fc008dcfe3bd0b081435bbde0c78572` |
-| [ablation_a2_ple_scale_ple_dim](../runs/ablation_a2_ple_scale_ple_dim/env.txt) | `/vol/runs/ablation_a2_ple_scale_ple_dim` | `cd78cd950536356e6bd4b0a770f175416d4b7be9fca7a36ea968ea0db8200db9` |
-| [partial_rope50](../runs/partial_rope50/env.txt) | `/vol/runs/track_a_partial_rope50_h100_retry1` | `25e4361ba25e450cee7ac0e3515f45b1a7048261f726e4e5364c904dfbd9186d` |
-| [ablation_a1_muon_2x](../runs/ablation_a1_muon_2x/env.txt) | `/vol/runs/ablation_a1_muon_2x` | `79aaaf4d0718242bedf0da5ae792ff3ca650e45a0afdcddacad02ef432eda73d` |
-| [full_softmax](../runs/full_softmax/env.txt) | `/vol/runs/track_a_full_softmax_h100` | `999010fbbb51f3b3cfe4c9b38ac16fcff4a8fbbf562d2fdcb16faa257d68030a` |
-| [cooldown_sqrt](../runs/cooldown_sqrt/env.txt) | `/vol/runs/track_a_control_h100_sqrt` | `dfd6d72929cb107944daee99b9e30efb4f179b85332c95de5c1069e0b7b53e4a` |
-| [ple_scale_none](../runs/ple_scale_none/env.txt) | `/vol/runs/track_a_ple_scale_none` | `f5c36abad36cb0d80077621b4fa1f757c19b524b2ed8833aafcdbffb07ed18e2` |
-| [swiglu_d2048](../runs/swiglu_d2048/env.txt) | `/vol/runs/track_a_swiglu_d2048_h100` | `d5734dd146cdd93209e0c4a8e01dd09e7a80dd4b93f0fe27041be4dbf5d34574` |
-| [cooldown_cosine](../runs/cooldown_cosine/env.txt) | `/vol/runs/track_a_control_h100_cosine` | `c74a1c348410ef38115a51b91ef3d738f2ad73089b993944daae840bcb4c4732` |
-| [horizon_lr_muon_x4](../runs/horizon_lr_muon_x4/env.txt) | `modal_runs/horizon_lr_muon_x4` | `466a99af7024cfa1e74ec83493ff7c2f4a62f656d64704f74471973bee33ed74` |
+| [baseline](../submission/runs/baseline/env.txt) | `/vol/runs/track_a_control_h100` | `52d3d14cfed8684114f3de392d9b0c0a594befa73232dab52cefd375592275a0` |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/env.txt) | `modal_runs/horizon_lr_control` | `743bb1e8f373120185ec2c61ab60e7eb501ee18ef1e14231f181fb9b01c153b1` |
+| [ablation_a3_mha_kv8](../submission/runs/ablation_a3_mha_kv8/env.txt) | `/vol/runs/ablation_a3_mha_kv8` | `fba59f92b2b7253afd2bcf75457b4c601aba77eef56b52713e62800279fc7563` |
+| [horizon_lr_adamw_x4](../submission/runs/horizon_lr_adamw_x4/env.txt) | `/vol/runs/horizon_lr_adamw_x4` | `c223849c0d1862b7b9d4e6b0ba1e15b64e1a4482c8c1ba0d9141497bed6ab793` |
+| [horizon_lr_x4](../submission/runs/horizon_lr_x4/env.txt) | `modal_runs/horizon_lr_x4` | `5e2323910cbc83694f291af96f5ab4cefe6995f0ff7d6ba7be67860167ab42e4` |
+| [ple_scale_d_model](../submission/runs/ple_scale_d_model/env.txt) | `/vol/runs/track_a_ple_scale_d_model` | `e35290cb00ab0bc3bf92813091ebd143d74a0f7ad424a880777c92c82c9369a5` |
+| [ablation_a4_ple_pre_norm](../submission/runs/ablation_a4_ple_pre_norm/env.txt) | `/vol/runs/ablation_a4_ple_pre_norm` | `60e00ccc0c44de0cb8778d39d8ca55631fc008dcfe3bd0b081435bbde0c78572` |
+| [ablation_a2_ple_scale_ple_dim](../submission/runs/ablation_a2_ple_scale_ple_dim/env.txt) | `/vol/runs/ablation_a2_ple_scale_ple_dim` | `cd78cd950536356e6bd4b0a770f175416d4b7be9fca7a36ea968ea0db8200db9` |
+| [partial_rope50](../submission/runs/partial_rope50/env.txt) | `/vol/runs/track_a_partial_rope50_h100_retry1` | `25e4361ba25e450cee7ac0e3515f45b1a7048261f726e4e5364c904dfbd9186d` |
+| [ablation_a1_muon_2x](../submission/runs/ablation_a1_muon_2x/env.txt) | `/vol/runs/ablation_a1_muon_2x` | `79aaaf4d0718242bedf0da5ae792ff3ca650e45a0afdcddacad02ef432eda73d` |
+| [full_softmax](../submission/runs/full_softmax/env.txt) | `/vol/runs/track_a_full_softmax_h100` | `999010fbbb51f3b3cfe4c9b38ac16fcff4a8fbbf562d2fdcb16faa257d68030a` |
+| [cooldown_sqrt](../submission/runs/cooldown_sqrt/env.txt) | `/vol/runs/track_a_control_h100_sqrt` | `dfd6d72929cb107944daee99b9e30efb4f179b85332c95de5c1069e0b7b53e4a` |
+| [ple_scale_none](../submission/runs/ple_scale_none/env.txt) | `/vol/runs/track_a_ple_scale_none` | `f5c36abad36cb0d80077621b4fa1f757c19b524b2ed8833aafcdbffb07ed18e2` |
+| [swiglu_d2048](../submission/runs/swiglu_d2048/env.txt) | `/vol/runs/track_a_swiglu_d2048_h100` | `d5734dd146cdd93209e0c4a8e01dd09e7a80dd4b93f0fe27041be4dbf5d34574` |
+| [cooldown_cosine](../submission/runs/cooldown_cosine/env.txt) | `/vol/runs/track_a_control_h100_cosine` | `c74a1c348410ef38115a51b91ef3d738f2ad73089b993944daae840bcb4c4732` |
+| [horizon_lr_muon_x4](../submission/runs/horizon_lr_muon_x4/env.txt) | `modal_runs/horizon_lr_muon_x4` | `466a99af7024cfa1e74ec83493ff7c2f4a62f656d64704f74471973bee33ed74` |
 
 ### Standalone Horizon control recheck
 

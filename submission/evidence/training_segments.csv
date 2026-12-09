@@ -1,0 +1,21 @@
+run,segment,start_step,last_observed_step,resume_input,elapsed_trainer_seconds,observed_new_targets,last_event,interval_status
+horizon_lr_control,1,0,18310,,6903.150434732437,2999910400,complete,completed
+horizon_lr_adamw_x4,1,0,18310,,7514.769438743591,2999910400,complete,completed
+horizon_lr_x4,1,0,18310,,6829.802508592606,2999910400,complete,completed
+horizon_lr_muon_x4,1,0,12730,,4664.883197307587,2085683200,train,lower bound
+horizon_lr_muon_x4,2,12000,18310,/vol/runs/horizon_lr_muon_x4/latest.pt,2725.974216222763,1033830400,complete,completed
+ablation_a1_muon_2x,1,0,18310,,7121.45769238472,2999910400,complete,completed
+ablation_a3_mha_kv8,1,0,18310,,7471.670300722122,2999910400,complete,completed
+ablation_a4_ple_pre_norm,1,0,18310,,7258.095091581345,2999910400,complete,completed
+ple_scale_none,1,0,18310,,8696.082780838013,2999910400,complete,completed
+ablation_a2_ple_scale_ple_dim,1,0,18310,,7862.760117292404,2999910400,complete,completed
+ple_scale_d_model,1,0,9780,,3558.2202200889587,1602355200,train,lower bound
+ple_scale_d_model,2,9000,10430,/vol/runs/track_a_ple_scale_d_model/latest.pt,764.1226143836975,234291200,train,lower bound
+ple_scale_d_model,3,10000,10430,/vol/runs/track_a_ple_scale_d_model/latest.pt,397.75375175476074,70451200,train,lower bound
+ple_scale_d_model,4,10000,18310,/vol/runs/track_a_ple_scale_d_model/latest.pt,3456.369013786316,1361510400,complete,completed
+baseline,1,0,18310,,7259.094616174698,2999910400,complete,completed
+partial_rope50,1,0,18310,,7640.781809329987,2999910400,complete,completed
+full_softmax,1,0,18310,,7498.817380189896,2999910400,complete,completed
+swiglu_d2048,1,0,18310,,7760.5185379981995,2999910400,complete,completed
+cooldown_cosine,1,12817,18310,/vol/runs/track_a_control_h100/stage1_end.pt,2382.341081380844,899973120,complete,completed
+cooldown_sqrt,1,12817,18310,/vol/runs/track_a_control_h100/stage1_end.pt,2337.002665042877,899973120,complete,completed

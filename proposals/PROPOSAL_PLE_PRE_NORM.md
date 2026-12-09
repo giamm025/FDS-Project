@@ -21,8 +21,8 @@ All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [train
 
 | Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [horizon_lr_control](../runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
-| [ablation_a4_ple_pre_norm](../runs/ablation_a4_ple_pre_norm/metrics.jsonl) · PLE pre-norm | [2.998088904](../runs/ablation_a4_ple_pre_norm/validation_check.json) (20) | 20.047188 | 2,999,910,400 | 2.01614 | 19.30 | 418,375 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../submission/runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
+| [ablation_a4_ple_pre_norm](../submission/runs/ablation_a4_ple_pre_norm/metrics.jsonl) · PLE pre-norm | [2.998088904](../submission/runs/ablation_a4_ple_pre_norm/validation_check.json) (20) | 20.047188 | 2,999,910,400 | 2.01614 | 19.30 | 418,375 |
 
 Pre-norm was below the Horizon control at **all 74** scheduled checks and finishes **−0.010050** nats lower using the batch-20 control recheck. It clears the practical threshold by about **0.000050** nats. The 256–2047 bucket improves by **0.008956** nats and the benchmark average falls from **44.485% to 43.826%**.
 
@@ -39,8 +39,8 @@ These values come from the trainer at microbatch 20. The cooldown boundary is st
 
 | Run | 0–255 | 256–511 | 512–1023 | 1024–2047 | 256–2047 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [horizon_lr_control](../runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
-| [ablation_a4_ple_pre_norm](../runs/ablation_a4_ple_pre_norm/position_bucket_ce.json) | 3.201749 | 2.995294 | 2.969123 | 2.962355 | 2.968995 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
+| [ablation_a4_ple_pre_norm](../submission/runs/ablation_a4_ple_pre_norm/position_bucket_ce.json) | 3.201749 | 2.995294 | 2.969123 | 2.962355 | 2.968995 |
 
 ### Zero-shot benchmarks
 
@@ -48,8 +48,8 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 
 | Run | HellaSwag `acc` / `acc_norm` | PIQA `acc` / `acc_norm` | ARC-Easy `acc` / `acc_norm` | ARC-Challenge `acc` / `acc_norm` | Avg4 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [horizon_lr_control](../runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
-| [ablation_a4_ple_pre_norm](../runs/ablation_a4_ple_pre_norm/evaluation.json) | 29.835 / 33.509 | 63.003 / 63.493 | 53.451 / 45.833 | 21.843 / 25.341 | 43.826 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
+| [ablation_a4_ple_pre_norm](../submission/runs/ablation_a4_ple_pre_norm/evaluation.json) | 29.835 / 33.509 | 63.003 / 63.493 | 53.451 / 45.833 | 21.843 / 25.341 | 43.826 |
 
 ### Historical pilot and mechanism diagnostics
 
@@ -105,7 +105,7 @@ The tables use the `ple_gate_rms_by_layer` and `ple_out_proj_rms_by_layer` array
 | 17 | 0.562532 | 2.611963 | 0.025208 | 0.061089 |
 | 18 | 0.599936 | 2.405412 | 0.025144 | 0.064113 |
 
-Skip new pilot scoring and hold the single-seed conclusion pending common submission evidence. [Remaining evidence and decisions](../MISSING_DATA.md)
+Keep the completed pre-norm run as an exploratory single-seed result and preserve the existing pilot evidence. The final Track A result uses AdamW-only. Skip new pre-norm pilots and follow-ups for this hand-in. [Final report](../submission/REPORT.md)
 
 ## Training and evaluation commands
 

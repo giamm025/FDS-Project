@@ -1,0 +1,7 @@
+# Preserve console transcripts and verbatim teammate notes.
+*.log -text -whitespace
+env.txt -text -whitespace
+**/supplied/*.txt -text -whitespace
+
+# Matplotlib's generated XML includes trailing space in path commands.
+figures/*.svg whitespace=-blank-at-eol

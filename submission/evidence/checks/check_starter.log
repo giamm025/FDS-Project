@@ -1,0 +1,2 @@
+PASS: 19 Python files, shell syntax, 3B defaults, fresh/resume guards, mandatory references, CPU preflight before GPU access, error propagation.
+No model was trained; no GPU, network, or third-party Python package was used.

@@ -21,8 +21,8 @@ All rows used one NVIDIA H100 80GB HBM3, seed `1337`, and the same logged [train
 
 | Run and configuration | Final CE (batch) | Perplexity | Observed new targets | Trainer GPU-h | Peak allocated GiB | Final targets/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [horizon_lr_control](../runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
-| [ablation_a3_mha_kv8](../runs/ablation_a3_mha_kv8/metrics.jsonl) · Full MHA, 8 KV heads | [2.984170757](../runs/ablation_a3_mha_kv8/validation_check.json) (20) | 19.770101 | 2,999,910,400 | 2.07546 | 21.00 | 389,705 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/metrics.jsonl) · AdamW 1× / Muon 1× control | [3.008139048](../submission/runs/horizon_lr_control/validation_check.json) (1) | 20.249681 | 2,999,910,400 | 1.91754 | 19.29 | 423,242 |
+| [ablation_a3_mha_kv8](../submission/runs/ablation_a3_mha_kv8/metrics.jsonl) · Full MHA, 8 KV heads | [2.984170757](../submission/runs/ablation_a3_mha_kv8/validation_check.json) (20) | 19.770101 | 2,999,910,400 | 2.07546 | 21.00 | 389,705 |
 
 The full-MHA run was lower than the Horizon control at **72 of 74** checks, beginning at step 750, and ends **−0.023968** nats lower using the batch-20 control recheck. The improvement includes **−0.022325** nats for positions 256–2047. Its **44.687%** benchmark average is **+0.201 percentage points** versus this control. The change increases model size by 6.04%.
 
@@ -39,8 +39,8 @@ These values come from the trainer at microbatch 20. The cooldown boundary is st
 
 | Run | 0–255 | 256–511 | 512–1023 | 1024–2047 | 256–2047 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [horizon_lr_control](../runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
-| [ablation_a3_mha_kv8](../runs/ablation_a3_mha_kv8/position_bucket_ce.json) | 3.183988 | 2.984811 | 2.954483 | 2.948900 | 2.955625 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/position_bucket_ce.json) | 3.219460 | 3.016520 | 2.979329 | 2.967619 | 2.977950 |
+| [ablation_a3_mha_kv8](../submission/runs/ablation_a3_mha_kv8/position_bucket_ce.json) | 3.183988 | 2.984811 | 2.954483 | 2.948900 | 2.955625 |
 
 ### Zero-shot benchmarks
 
@@ -48,8 +48,8 @@ Accuracy is in percent. `Avg4` averages HellaSwag `acc_norm`, PIQA `acc`, ARC-Ea
 
 | Run | HellaSwag `acc` / `acc_norm` | PIQA `acc` / `acc_norm` | ARC-Easy `acc` / `acc_norm` | ARC-Challenge `acc` / `acc_norm` | Avg4 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [horizon_lr_control](../runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
-| [ablation_a3_mha_kv8](../runs/ablation_a3_mha_kv8/evaluation.json) | 30.014 / 33.489 | 64.091 / 63.493 | 54.545 / 48.064 | 23.294 / 26.621 | 44.687 |
+| [horizon_lr_control](../submission/runs/horizon_lr_control/evaluation.json) | 29.695 / 33.031 | 64.255 / 63.166 | 54.461 / 47.980 | 23.038 / 26.195 | 44.485 |
+| [ablation_a3_mha_kv8](../submission/runs/ablation_a3_mha_kv8/evaluation.json) | 30.014 / 33.489 | 64.091 / 63.493 | 54.545 / 48.064 | 23.294 / 26.621 | 44.687 |
 
 ### Historical pilot and remaining work
 

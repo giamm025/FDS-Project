@@ -1,0 +1,295 @@
+{
+  "schema_version": 1,
+  "status": "measured_public_dev_result_provenance_open",
+  "track": "A",
+  "run_name": "horizon_lr_adamw_x4",
+  "hypothesis": "A fourfold AdamW peak with baseline Muon improves equal-token frozen CE by at least 0.010 nats.",
+  "code_revision_or_patch": "Local Git reflog places HEAD at 6b97ea6ee56c6f9d91a855c3561d87899e8e4480 at training launch. The deployment-time working-tree diff remains unverified. Packaged source snapshot based on ebe227526730a1f17c2a6a80bfc2bafafcdb64fa.",
+  "command": "modal run --detach modal_run.py --action train --adamw-x4",
+  "seed": 1337,
+  "starting_condition": "Random initialization from scratch",
+  "base_checkpoint_sha256": null,
+  "inherited_training_tokens": 0,
+  "parameters": {
+    "unique_total_during_training": 146496016,
+    "trainable": 146496016,
+    "active_per_token": 108748432,
+    "auxiliary": 0,
+    "deployed": 146496016
+  },
+  "data": {
+    "manifest": {
+      "remote_path": "/vol/data/ultrafineweb_3b/metadata.json",
+      "logged_fingerprint": "2d5d8bebb022b2b7b1d29259c5c4b852140409f234f2c67b5bb5ac70982d57b3",
+      "prior_metadata_sha256": "72b2c7cd7bffdf2010194fbcd37c95e100f7d08161a4437647b57fbf3d88c12a",
+      "local_recovery_status": "All seven live corpus file SHA256s match the previously recorded values. Exact validation token overlap was detected.",
+      "evidence": "evidence/modal/mercuri-2145783/horizon_lr_adamw_x4/metadata.json",
+      "live_verification": "evidence/modal/mercuri-2145783/horizon_lr_adamw_x4/live_corpus_exposure_audit.json",
+      "control_storage_check": {
+        "workspace": "pierbattisti-2114213",
+        "status": "Teammate reports matching live shard, tokenizer, validation and metadata hashes",
+        "original_training_workspace": "filo-pierbatti3",
+        "original_workspace_status": "Matching metadata; live training-shard rehash unavailable because workspace was paused",
+        "evidence": "evidence/modal/teammate_2026-12-08/PROVENANCE.md#corpus-evidence-and-remaining-overlap-work"
+      }
+    },
+    "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+    "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+    "sources_and_revisions": [
+      "openbmb/Ultra-FineWeb@02c85641e3d19a854be2e09139c25adaa9518063 (en)",
+      "openbmb/Ultra-FineWeb-L3@bc3b1ba986fcaef6871b9790a413b16267c2de0f (train)"
+    ],
+    "mixture_by_token_count": {
+      "l2": 2399928320,
+      "l3_qa": 299991040,
+      "l3_style": 299991040
+    },
+    "nonpadding_token_exposures": 2999910400,
+    "replayed_tokens": 0,
+    "auxiliary_prediction_events": 0,
+    "sft_unmasked_response_tokens": null
+  },
+  "training": {
+    "effective_batch_tokens": 163840,
+    "context_length": 2048,
+    "optimizer_and_schedule": {
+      "adamw_peak": 0.0024,
+      "muon_peak": 0.0008,
+      "warmup_updates": 62,
+      "cooldown_start_update": 12817,
+      "total_updates": 18310,
+      "decay_shape": "linear",
+      "training_objective": "PR360, then full softmax"
+    },
+    "precision": "CUDA BF16",
+    "eval_grid_tokens": 40960000,
+    "all_attempts_gpu_hours": null,
+    "selected_run_logged_gpu_hours": 2.087435955206553,
+    "downloaded_run_trainer_gpu_hours_lower_bound": 30.584352074596616,
+    "focal_runs_logged_trainer_gpu_hours": 5.902145106130176
+  },
+  "evaluation": {
+    "final_ce": 2.9891551434993744,
+    "target_ce": 3.0081611946225166,
+    "target_reached": true,
+    "preceding_evaluation": null,
+    "qualifying_evaluation": null,
+    "actual_evaluation_token_positions": [
+      40960000,
+      81920000,
+      122880000,
+      163840000,
+      204800000,
+      245760000,
+      286720000,
+      327680000,
+      368640000,
+      409600000,
+      450560000,
+      491520000,
+      532480000,
+      573440000,
+      614400000,
+      655360000,
+      696320000,
+      737280000,
+      778240000,
+      819200000,
+      860160000,
+      901120000,
+      942080000,
+      983040000,
+      1024000000,
+      1064960000,
+      1105920000,
+      1146880000,
+      1187840000,
+      1228800000,
+      1269760000,
+      1310720000,
+      1351680000,
+      1392640000,
+      1433600000,
+      1474560000,
+      1515520000,
+      1556480000,
+      1597440000,
+      1638400000,
+      1679360000,
+      1720320000,
+      1761280000,
+      1802240000,
+      1843200000,
+      1884160000,
+      1925120000,
+      1966080000,
+      2007040000,
+      2048000000,
+      2088960000,
+      2129920000,
+      2170880000,
+      2211840000,
+      2252800000,
+      2293760000,
+      2334720000,
+      2375680000,
+      2416640000,
+      2457600000,
+      2498560000,
+      2539520000,
+      2580480000,
+      2621440000,
+      2662400000,
+      2703360000,
+      2744320000,
+      2785280000,
+      2826240000,
+      2867200000,
+      2908160000,
+      2949120000,
+      2990080000,
+      2999910400
+    ],
+    "checkpoint_sha256": "c223849c0d1862b7b9d4e6b0ba1e15b64e1a4482c8c1ba0d9141497bed6ab793",
+    "benchmark_outputs": [
+      "runs/horizon_lr_adamw_x4/evaluation.json"
+    ],
+    "task_specific_outputs": [
+      "runs/horizon_lr_adamw_x4/position_bucket_ce.json"
+    ],
+    "test_set_status": "Public frozen development set with exact training content overlap in 8987 of 262144 scored targets. Instructor-held-out result pending availability.",
+    "matched_control": "horizon_lr_control",
+    "control_ce": 3.008138969540596,
+    "delta_vs_control": -0.01898382604122162,
+    "exact_validation_overlap": {
+      "method": "Bounded BOS-delimited packed token content against the consumed training prefixes",
+      "matching_span_occurrences": 15,
+      "scored_targets": 262144,
+      "matching_scored_targets": 8987,
+      "near_duplicate_and_benchmark_checks": "A bounded 16-token passage screen flagged 21 of 357 eligible validation spans and measured benchmark passage matches. Full-item or answer leakage was not adjudicated.",
+      "passage_audit": "evidence/passage_audit.json",
+      "evidence": "evidence/modal/mercuri-2145783/horizon_lr_adamw_x4/CORPUS_AUDIT.md"
+    },
+    "control_repeat_2026_12_08": {
+      "checkpoint_sha256": "743bb1e8f373120185ec2c61ab60e7eb501ee18ef1e14231f181fb9b01c153b1",
+      "frozen_ce": 3.008138969540596,
+      "validation_batch_size": 20,
+      "position_256_2047_ce": 2.97795038770086,
+      "avg4_percent": 44.55046940304354,
+      "archived_control_avg4_percent": 44.485427993488344,
+      "evaluation_app": "ap-ArRZPW5IgQXUFvYFykRLLz",
+      "evaluation_call": "fc-01M9B4E4NVYAH0HCEP6S69BPM8",
+      "validation": "runs/horizon_lr_control/evaluations/2026-12-08/validation_check.json",
+      "benchmarks": "runs/horizon_lr_control/evaluations/2026-12-08/evaluation.json"
+    }
+  },
+  "timing": {
+    "definition": "Observed time_unix interval from trainer start to complete; one H100. Track A reports fixed-budget cost.",
+    "process_to_target_seconds": null,
+    "training_start_to_target_seconds": null,
+    "compile_cache_policy": {
+      "configured_inductor_path": "/vol/cache/inductor",
+      "configured_triton_path": "/vol/cache/triton",
+      "startup_state": null,
+      "configuration_source": "Historical tracked launcher from the reflog-supported training revision"
+    },
+    "segments_and_interruptions": [
+      {
+        "run": "horizon_lr_adamw_x4",
+        "segment": 1,
+        "start_step": 0,
+        "last_observed_step": 18310,
+        "resume_input": null,
+        "elapsed_trainer_seconds": 7514.769438743591,
+        "observed_new_targets": 2999910400,
+        "last_event": "complete",
+        "interval_status": "completed"
+      }
+    ],
+    "preprocessing_seconds": null,
+    "peak_allocated_gib": 19.29,
+    "peak_reserved_gib": null,
+    "modal_training_ready_to_finish_seconds": 7537.973053,
+    "modal_evaluation_ready_to_finish_seconds": 304.70665
+  },
+  "environment": {
+    "gpu_model_and_uuid": {
+      "model": "NVIDIA H100 80GB HBM3",
+      "uuid": null
+    },
+    "gpu_power_clock_policy": null,
+    "driver_cuda_pytorch": {
+      "gpu_driver": "620.70.06",
+      "cuda": "12.8",
+      "pytorch": "2.8.0+cu128",
+      "flash_attn": "2.8.3.post1"
+    },
+    "package_versions_file": null,
+    "cpu_ram_storage": {
+      "requested_cpu_cores": 3,
+      "requested_memory_mib": 6144,
+      "ephemeral_storage_mib": null
+    },
+    "compile_and_thread_settings": {
+      "compile_mode": "max-autotune-no-cudagraphs",
+      "threads": null
+    },
+    "modal_images": {
+      "training": "im-dsg9ubLbXlyBcV4EuzQreN",
+      "evaluation": "im-rYeD0OcxUPNwZYgQfv3z2S"
+    }
+  },
+  "correctness_checks": [
+    {
+      "artifact": "evidence/checks/unittest.log",
+      "tests": [
+        "tests/test_peak_lr.py",
+        "tests/test_modal_peak_lr.py"
+      ]
+    },
+    {
+      "artifact": "evidence/checks/verify_artifacts.log",
+      "check": "Frozen validation and tokenizer SHA256"
+    }
+  ],
+  "limitations": [
+    "One seed and exploratory selection on a public development set.",
+    "H100 used for training; track hardware acceptance is pending.",
+    "Deployment-time working-tree diff remains unknown. Exact validation overlap limits the public development claim. The passage audit has limited sensitivity and cannot establish full-example or answer leakage.",
+    "Total project cost is incomplete. Timing and CUDA peaks describe logged trainer intervals and allocated memory."
+  ],
+  "recovered_modal_provenance": {
+    "workspace": "mercuri-2145783",
+    "environment": "main",
+    "launch_history": "evidence/modal/mercuri-2145783/horizon_lr_adamw_x4/launch_history_matches.txt",
+    "training_app": "ap-Q9cc3ZaAEJ9a9l8GgAYyBZ",
+    "training_function_call": "fc-01M8VM7S6KGQEAEESBGHYK2VYH",
+    "evaluation_command": "modal run --detach modal_run.py --action eval --adamw-x4",
+    "evaluation_app": "ap-FFVcskFiqevw7cuvijkmRv",
+    "evaluation_function_call": "fc-01M8VVEQZCHE1JV13WP24CJ99X",
+    "usage_cost_usd": {
+      "training_app": 9.37660871,
+      "evaluation_app": 0.37831575
+    },
+    "evidence": "evidence/modal/mercuri-2145783/horizon_lr_adamw_x4/PROVENANCE.md",
+    "git_reflog_training_head": "6b97ea6ee56c6f9d91a855c3561d87899e8e4480",
+    "git_reflog_evaluation_head": "8a079d45d208c7a76a49f03b4cc0b3e3ae5eabf7",
+    "git_evidence": "evidence/modal/mercuri-2145783/horizon_lr_adamw_x4/GIT_EVIDENCE.md"
+  },
+  "cost_reconciliation": {
+    "attributed_app_usage_usd": 10.20864393,
+    "unassigned_candidate_app_usage_usd": 15.84881566,
+    "all_attempts_total_usd": null,
+    "ledger": "evidence/modal_usage_by_app.csv",
+    "source_scope": "Direct Modal exports and teammate summaries; grouped once per distinct app"
+  },
+  "demonstration": {
+    "frozen_validation_ce": 2.9891551434993744,
+    "modal_call_id": "fc-01M9BJ89BEMDEZMRPHZA6Q6N9C",
+    "evidence": "evidence/demo.json"
+  },
+  "comparator_provenance": {
+    "status": "Local checkpoints and effective training arguments verified. Original Modal train deployments unavailable from retained records.",
+    "evidence": "evidence/modal/teammate_2026-12-08/PROVENANCE.md"
+  }
+}

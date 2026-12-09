@@ -1,0 +1,74 @@
+[
+    {
+        "object_id":  "ap-FFVcskFiqevw7cuvijkmRv",
+        "description":  "miniple-experiments",
+        "environment":  "main",
+        "interval_start":  "2026-12-02T00:00:00",
+        "resource":  "Network Egress",
+        "cost":  "9.1E-7"
+    },
+    {
+        "object_id":  "ap-FFVcskFiqevw7cuvijkmRv",
+        "description":  "miniple-experiments",
+        "environment":  "main",
+        "interval_start":  "2026-12-02T00:00:00",
+        "resource":  "Memory",
+        "cost":  "0.00405346"
+    },
+    {
+        "object_id":  "ap-FFVcskFiqevw7cuvijkmRv",
+        "description":  "miniple-experiments",
+        "environment":  "main",
+        "interval_start":  "2026-12-02T00:00:00",
+        "resource":  "H100",
+        "cost":  "0.36227833"
+    },
+    {
+        "object_id":  "ap-FFVcskFiqevw7cuvijkmRv",
+        "description":  "miniple-experiments",
+        "environment":  "main",
+        "interval_start":  "2026-12-02T00:00:00",
+        "resource":  "CPU",
+        "cost":  "0.01198305"
+    },
+    {
+        "object_id":  "ap-Q9cc3ZaAEJ9a9l8GgAYyBZ",
+        "description":  "miniple-experiments",
+        "environment":  "main",
+        "interval_start":  "2026-12-02T00:00:00",
+        "resource":  "Memory",
+        "cost":  "0.10046591"
+    },
+    {
+        "object_id":  "ap-Q9cc3ZaAEJ9a9l8GgAYyBZ",
+        "description":  "miniple-experiments",
+        "environment":  "main",
+        "interval_start":  "2026-12-02T00:00:00",
+        "resource":  "H100",
+        "cost":  "8.97914046"
+    },
+    {
+        "object_id":  "ap-Q9cc3ZaAEJ9a9l8GgAYyBZ",
+        "description":  "miniple-experiments",
+        "environment":  "main",
+        "interval_start":  "2026-12-02T00:00:00",
+        "resource":  "CPU",
+        "cost":  "0.29700234"
+    },
+    {
+        "object_id":  "ap-moaZ7VibeHyGt5HUtOqscq",
+        "description":  "miniple-experiments",
+        "environment":  "main",
+        "interval_start":  "2026-12-02T00:00:00",
+        "resource":  "Memory",
+        "cost":  "0.00007036"
+    },
+    {
+        "object_id":  "ap-moaZ7VibeHyGt5HUtOqscq",
+        "description":  "miniple-experiments",
+        "environment":  "main",
+        "interval_start":  "2026-12-02T00:00:00",
+        "resource":  "CPU",
+        "cost":  "0.00020799"
+    }
+]

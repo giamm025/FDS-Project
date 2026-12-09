@@ -1,0 +1,103 @@
+{
+    "validation_sha256":  "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+    "training_scan_call":  "fc-01M9B3AEAKM49JQSK9VSCXT0K9",
+    "evaluation_target_indices":  "1 through 262144 inclusive, zero-based indices in the packed stream",
+    "total_scored_targets":  262144,
+    "bounded_nonempty_validation_spans_intersecting_scored_targets":  357,
+    "matching_validation_span_occurrences_intersecting_scored_targets":  15,
+    "distinct_matching_validation_spans_intersecting_scored_targets":  15,
+    "scored_targets_in_exact_matching_payloads":  8987,
+    "match_locations":  [
+                            {
+                                "content_start_token_index":  16306,
+                                "content_end_token_index":  16730,
+                                "scored_targets_in_payload":  425,
+                                "payload_sha256":  "548f3c944170fbba0a8a1e909e4c4bd74cea32db373c0758dae5f965887f9773"
+                            },
+                            {
+                                "content_start_token_index":  23166,
+                                "content_end_token_index":  23387,
+                                "scored_targets_in_payload":  222,
+                                "payload_sha256":  "702c33c17d6970b53b619288364d392215e2a8bc68704b32ae57d97eab1e032a"
+                            },
+                            {
+                                "content_start_token_index":  29314,
+                                "content_end_token_index":  29439,
+                                "scored_targets_in_payload":  126,
+                                "payload_sha256":  "ade430f6f7017aff959b31632451e1e3c90a15f7d8de94941ef6a4091d8fd304"
+                            },
+                            {
+                                "content_start_token_index":  38194,
+                                "content_end_token_index":  39353,
+                                "scored_targets_in_payload":  1160,
+                                "payload_sha256":  "3fb84f0efe9b6d43661380ced30854116df3a14fe90814647e28063bf35fc353"
+                            },
+                            {
+                                "content_start_token_index":  97135,
+                                "content_end_token_index":  97581,
+                                "scored_targets_in_payload":  447,
+                                "payload_sha256":  "8497269181b52e1640aa27b9674b30527547e67ee59fea2703a671abd70fa6f9"
+                            },
+                            {
+                                "content_start_token_index":  114317,
+                                "content_end_token_index":  116143,
+                                "scored_targets_in_payload":  1827,
+                                "payload_sha256":  "58472d3568e3b1e099f041795215474a9405cb8af54ef06c213931b555246306"
+                            },
+                            {
+                                "content_start_token_index":  124813,
+                                "content_end_token_index":  125512,
+                                "scored_targets_in_payload":  700,
+                                "payload_sha256":  "4baec70230b14355ebfe17d688356f4c05d394f6071ca46f21f7dae9a9f8cd7c"
+                            },
+                            {
+                                "content_start_token_index":  128388,
+                                "content_end_token_index":  128999,
+                                "scored_targets_in_payload":  612,
+                                "payload_sha256":  "086cf000122c488210ead1f61b6434a7d40f2c4fb292d613a95b90e477bde315"
+                            },
+                            {
+                                "content_start_token_index":  140849,
+                                "content_end_token_index":  140990,
+                                "scored_targets_in_payload":  142,
+                                "payload_sha256":  "7213d2b287cae6da365650fbd3f4889c2c3146f970e1ec22801e97cac2c9361f"
+                            },
+                            {
+                                "content_start_token_index":  148433,
+                                "content_end_token_index":  148625,
+                                "scored_targets_in_payload":  193,
+                                "payload_sha256":  "7bcd14058bf3255864ee563f707c2316f8534b637d4555aaf719f472e0d767a6"
+                            },
+                            {
+                                "content_start_token_index":  152971,
+                                "content_end_token_index":  153374,
+                                "scored_targets_in_payload":  404,
+                                "payload_sha256":  "2da42144fd9dfdb0e4dd22c51c46f19e1d40e83456f553de2441a9a0d3fa5e13"
+                            },
+                            {
+                                "content_start_token_index":  153376,
+                                "content_end_token_index":  153475,
+                                "scored_targets_in_payload":  100,
+                                "payload_sha256":  "2c034093413401d8848df3b24d0813f47f4004cee9cd6fc5c8628836feb5f4f3"
+                            },
+                            {
+                                "content_start_token_index":  178727,
+                                "content_end_token_index":  178805,
+                                "scored_targets_in_payload":  79,
+                                "payload_sha256":  "89349fd300674b231ae5fa91bed2e8449fcc0566e3d7cf6e00ca02342497b446"
+                            },
+                            {
+                                "content_start_token_index":  180220,
+                                "content_end_token_index":  182616,
+                                "scored_targets_in_payload":  2397,
+                                "payload_sha256":  "2ed578422ce3f2448c0d41fdd1dd304c78d0a2b5148bdd88b8a3477355cd3b1e"
+                            },
+                            {
+                                "content_start_token_index":  193536,
+                                "content_end_token_index":  193688,
+                                "scored_targets_in_payload":  153,
+                                "payload_sha256":  "3c07f1d948855f688753d2568b0183cb29be32fcae86300a243c5a72dc702089"
+                            }
+                        ],
+    "scope":  "Exact content match against full packed training shards; first BOS and delimiters excluded from overlap counts"
+}

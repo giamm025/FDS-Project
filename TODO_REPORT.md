@@ -1,5 +1,7 @@
 # Track A TODO report
 
+This is the December 6 historical audit. The final choice, recovered evidence, model archive instructions and remaining external decisions are in the [Track A submission](submission/README.md).
+
 Audited post-merge (`local 9cbab95` + `origin/main 420c734`, with clean 16-run `comparison.csv`/`comparison.png` from `d5d5b0d`, 2026-12-06). The [master proposal](proposals/PROPOSAL.md) and the nine family proposals under `proposals/` document the 17 full-budget runs, bounded pilots and GPU cost benchmarks. The latest recovery added the raw logs for all 13 directories in the `filo-pierbatti3` listing, including four 1,500-step Horizon pilots previously marked deferred.
 
 **Provisional leading candidates for `modifica principale`** (exploratory single-seed H100 screening on the public `128 × 2,048` frozen validation split):

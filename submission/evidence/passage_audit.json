@@ -1,0 +1,266 @@
+{
+  "modal_call_id": "fc-01M9BJ894T1E2VKM5BM84GFVW4",
+  "worker_seconds": 53.665476629,
+  "corpus_sha256": {
+    "stage1_l2.bin": "9f00d14ab300ca87c502f5f7ac5a74b2a17c2acab62f82e9f8513501cbdde454",
+    "decay_l2.bin": "138786abc20a07f3e162b815ac71029fe65dbfd07cec06ea013499b0323fe007",
+    "decay_l3_qa.bin": "1c50faaeecd7f1b4dfbe3633c2482328336eab3125944c5cfde99382252f5b4c",
+    "decay_l3_style.bin": "4781f76e372668310009b5f67578fb6393856212ac2853c3bf6554df4cd510de",
+    "val_l2.bin": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+    "tokenizer.json": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272"
+  },
+  "scanner_fixture": "exact matches and BOS boundary passed",
+  "passage_tokens": 16,
+  "distinct_passages": 194988,
+  "validation": {
+    "scored_prefix_targets": 262144,
+    "complete_spans_with_four_distinct_passages": 357,
+    "candidate_rule": "At least 80% of distinct non-overlapping passages match the same training span",
+    "matched_spans": [
+      {
+        "validation_payload_start": 9137,
+        "matched_passages": 22,
+        "validation_passages": 24,
+        "training_shard": "decay_l2.bin",
+        "training_document_bos_index": 15774130
+      },
+      {
+        "validation_payload_start": 16306,
+        "matched_passages": 26,
+        "validation_passages": 26,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 200195509
+      },
+      {
+        "validation_payload_start": 20747,
+        "matched_passages": 18,
+        "validation_passages": 22,
+        "training_shard": "decay_l2.bin",
+        "training_document_bos_index": 256393775
+      },
+      {
+        "validation_payload_start": 23166,
+        "matched_passages": 13,
+        "validation_passages": 13,
+        "training_shard": "decay_l2.bin",
+        "training_document_bos_index": 603515829
+      },
+      {
+        "validation_payload_start": 29314,
+        "matched_passages": 7,
+        "validation_passages": 7,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 345890355
+      },
+      {
+        "validation_payload_start": 38194,
+        "matched_passages": 72,
+        "validation_passages": 72,
+        "training_shard": "decay_l2.bin",
+        "training_document_bos_index": 446900954
+      },
+      {
+        "validation_payload_start": 71355,
+        "matched_passages": 33,
+        "validation_passages": 33,
+        "training_shard": "decay_l3_qa.bin",
+        "training_document_bos_index": 167609760
+      },
+      {
+        "validation_payload_start": 97135,
+        "matched_passages": 27,
+        "validation_passages": 27,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 6261733
+      },
+      {
+        "validation_payload_start": 114317,
+        "matched_passages": 114,
+        "validation_passages": 114,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 59514672
+      },
+      {
+        "validation_payload_start": 124813,
+        "matched_passages": 43,
+        "validation_passages": 43,
+        "training_shard": "decay_l2.bin",
+        "training_document_bos_index": 321279908
+      },
+      {
+        "validation_payload_start": 128388,
+        "matched_passages": 38,
+        "validation_passages": 38,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 1190935458
+      },
+      {
+        "validation_payload_start": 140849,
+        "matched_passages": 8,
+        "validation_passages": 8,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 170025492
+      },
+      {
+        "validation_payload_start": 148433,
+        "matched_passages": 12,
+        "validation_passages": 12,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 56520660
+      },
+      {
+        "validation_payload_start": 152971,
+        "matched_passages": 25,
+        "validation_passages": 25,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 10219245
+      },
+      {
+        "validation_payload_start": 153376,
+        "matched_passages": 6,
+        "validation_passages": 6,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 578658848
+      },
+      {
+        "validation_payload_start": 178727,
+        "matched_passages": 4,
+        "validation_passages": 4,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 1466174
+      },
+      {
+        "validation_payload_start": 180220,
+        "matched_passages": 149,
+        "validation_passages": 149,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 23661688
+      },
+      {
+        "validation_payload_start": 193536,
+        "matched_passages": 9,
+        "validation_passages": 9,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 10903613
+      },
+      {
+        "validation_payload_start": 208135,
+        "matched_passages": 10,
+        "validation_passages": 10,
+        "training_shard": "decay_l2.bin",
+        "training_document_bos_index": 400840391
+      },
+      {
+        "validation_payload_start": 223879,
+        "matched_passages": 15,
+        "validation_passages": 16,
+        "training_shard": "stage1_l2.bin",
+        "training_document_bos_index": 1055822155
+      },
+      {
+        "validation_payload_start": 247540,
+        "matched_passages": 112,
+        "validation_passages": 116,
+        "training_shard": "decay_l2.bin",
+        "training_document_bos_index": 881693736
+      }
+    ]
+  },
+  "benchmarks": {
+    "hellaswag": {
+      "repository": "Rowan/hellaswag",
+      "revision": "218ec52e09a7e7462a5400043bb9a69a41d06b76",
+      "split": "validation",
+      "expected_examples": 10042,
+      "status": "complete",
+      "examples_with_passages": 10042,
+      "examples_with_training_passage": 39,
+      "first_matched_row_indices": [
+        3327,
+        3421,
+        3633,
+        4121,
+        4280,
+        4300,
+        4694,
+        4711,
+        4778,
+        4817,
+        4897,
+        4908,
+        5052,
+        5243,
+        5405,
+        5423,
+        5679,
+        5717,
+        5809,
+        5892
+      ]
+    },
+    "piqa": {
+      "repository": "baber/piqa",
+      "revision": "142f6d7367fd9877f0fb3b5734ea6a545f54cdd1",
+      "split": "validation",
+      "expected_examples": 1838,
+      "status": "complete",
+      "examples_with_passages": 1441,
+      "examples_with_training_passage": 3,
+      "first_matched_row_indices": [
+        110,
+        745,
+        909
+      ]
+    },
+    "arc_easy": {
+      "repository": "allenai/ai2_arc",
+      "revision": "210d026faf9955653af8916fad021475a3f00453",
+      "split": "test",
+      "expected_examples": 2376,
+      "status": "complete",
+      "examples_with_passages": 1894,
+      "examples_with_training_passage": 3,
+      "first_matched_row_indices": [
+        730,
+        1752,
+        2262
+      ]
+    },
+    "arc_challenge": {
+      "repository": "allenai/ai2_arc",
+      "revision": "210d026faf9955653af8916fad021475a3f00453",
+      "split": "test",
+      "expected_examples": 1172,
+      "status": "complete",
+      "examples_with_passages": 1046,
+      "examples_with_training_passage": 1,
+      "first_matched_row_indices": [
+        855
+      ]
+    }
+  },
+  "scanned_training": {
+    "stage1_l2.bin": {
+      "training_targets": 1499955200,
+      "anchor_document_matches": 14076
+    },
+    "decay_l2.bin": {
+      "training_targets": 899973120,
+      "anchor_document_matches": 9799
+    },
+    "decay_l3_qa.bin": {
+      "training_targets": 299991040,
+      "anchor_document_matches": 691
+    },
+    "decay_l3_style.bin": {
+      "training_targets": 299991040,
+      "anchor_document_matches": 38
+    }
+  },
+  "limitations": [
+    "The screen checks selected token passages. Matches can be boilerplate or duplicated source text.",
+    "Extra edits, tokenization context, transpositions and shorter text can evade this screen.",
+    "Benchmark passage hits do not establish full item or answer leakage.",
+    "The fixed validation scoring and benchmark runs are unchanged."
+  ]
+}

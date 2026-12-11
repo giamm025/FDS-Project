@@ -1,0 +1,69 @@
+\begin{thebibliography}{9}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[{AllenAI}(undated)]{ai2_arc_hf}
+{AllenAI}.
+\newblock {AI2 ARC} ({Easy} and {Challenge}) evaluation datasets.
+\newblock Hugging Face \texttt{allenai/ai2\_arc},
+  rev.~\texttt{210d026faf9955653af8\allowbreak 916fad021475a3f00453}, undated.
+\newblock Pinned in \texttt{evaluation.json}.
+
+\bibitem[{baber}(undated)]{piqa_hf}
+{baber}.
+\newblock {PIQA} evaluation dataset.
+\newblock Hugging Face \texttt{baber/piqa},
+  rev.~\texttt{142f6d7367fd9877f0fb\allowbreak 3b5734ea6a545f54cdd1}, undated.
+\newblock Pinned in \texttt{evaluation.json}.
+
+\bibitem[Jordan(undated)]{jordan_muon}
+Keller Jordan.
+\newblock Muon: An optimizer for hidden layers in neural networks.
+\newblock \url{https://kellerjordan.github.io/posts/muon/}, undated.
+\newblock Referenced in \texttt{muon.py}.
+
+\bibitem[Jordan and contributors(undated)]{modded_nanogpt}
+Keller Jordan and contributors.
+\newblock {Modded-NanoGPT}.
+\newblock \url{https://github.com/KellerJordan/modded-nanogpt}, undated.
+\newblock Referenced in \texttt{docs/READING.md}.
+
+\bibitem[Karpathy(undated)]{karpathy_nanogpt}
+Andrej Karpathy.
+\newblock {nanoGPT}.
+\newblock \url{https://github.com/karpathy/nanoGPT}, undated.
+\newblock Referenced in \texttt{docs/READING.md}.
+
+\bibitem[{Moonlight}(2025)]{moonlight2025}
+{Moonlight}.
+\newblock Moonlight update scaling for {Muon}.
+\newblock arXiv:2502.16982, \url{https://arxiv.org/abs/2502.16982}, 2025.
+\newblock Referenced in \texttt{muon.py}.
+
+\bibitem[{OpenBMB}(undated{\natexlab{a}})]{ultrafineweb_l2}
+{OpenBMB}.
+\newblock {Ultra-FineWeb} ({English} {L2} split).
+\newblock Hugging Face \texttt{openbmb/Ultra-FineWeb},
+  rev.~\texttt{02c85641e3d19a854be2\allowbreak e09139c25adaa9518063},
+  undated{\natexlab{a}}.
+\newblock Pinned in \texttt{prepare\_data.py}.
+
+\bibitem[{OpenBMB}(undated{\natexlab{b}})]{ultrafineweb_l3}
+{OpenBMB}.
+\newblock {Ultra-FineWeb-L3} ({QA} and multi-style synthetic splits).
+\newblock Hugging Face \texttt{openbmb/Ultra-FineWeb-L3},
+  rev.~\texttt{bc3b1ba986fcaef6871b\allowbreak 9790a413b16267c2de0f},
+  undated{\natexlab{b}}.
+\newblock Pinned in \texttt{prepare\_data.py}.
+
+\bibitem[{Rowan}(undated)]{hellaswag_hf}
+{Rowan}.
+\newblock {HellaSwag} evaluation dataset.
+\newblock Hugging Face \texttt{Rowan/hellaswag},
+  rev.~\texttt{218ec52e09a7e7462a54\allowbreak 00043bb9a69a41d06b76}, undated.
+\newblock Pinned in \texttt{evaluation.json}.
+
+\end{thebibliography}

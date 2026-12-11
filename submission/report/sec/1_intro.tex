@@ -1,0 +1,11 @@
+\section{Introduction}
+\label{sec:intro}
+
+The MiniPLE challenge benchmarks scratch pretraining of a 146.5M-parameter decoder-only LM (vocab 32,768, context 2,048) inspired by compact modern recipes~\cite{karpathy_nanogpt,modded_nanogpt}.
+Models train from random weights on exactly 2,999,910,400 non-padding targets and are evaluated via full-vocabulary next-token CE on a frozen $128 \times 2,048$ stream (262,144 targets; historical 3B target 3.0081611946225166).
+
+\paragraph{Track Choice and Hypothesis}
+We choose \textbf{Track~A (Quality at Equal Tokens)} over Tracks~B--F because fixing data, tokens, and parameter count gives the cleanest causal attribution: Track~B needs shorter stopping schedules; Track~C requires RTX~3090 wall-clock timing (we ran on Modal H100s); Track~D alters data mixtures; Tracks~E/F adapt 50B weights.
+Because the reconstructed corpus differs from historical slices, all claims compare against a matched control on the identical corpus using a $-0.010$-nat practical threshold.
+MiniPLE pairs Muon~\cite{jordan_muon,moonlight2025} ($\eta{=}0.0008$, $\lambda{=}0.1$) on hidden 2D matrices with AdamW ($\eta{=}0.0006$, $\lambda{=}0.0$) on embeddings, PLE lookups, RMSNorm gains, and sinks.
+At 3B tokens, we hypothesize AdamW parameters are under-trained, whereas $4\times$ Muon quadruples integrated weight decay ($1.2426 \to 4.9706$), so $4\times$ AdamW ($0.0024$) / $1\times$ Muon ($0.0008$) should beat control and Joint $4\times$.

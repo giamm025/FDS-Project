@@ -1,0 +1,15 @@
+%% Preamble tweaks derived from fds_project_report_template/preamble.tex.
+%% Enabled tweaks are documented in submission/report/LATEX_REPORT_TODO.md.
+
+\newcommand{\red}[1]{{\color{red}#1}}
+\newcommand{\todo}[1]{{\color{red}#1}}
+\newcommand{\TODO}[1]{\textbf{\color{red}[TODO: #1]}}
+
+%% Typography and layout optimization for the strict 2-page body limit
+\usepackage{microtype}
+\renewcommand{\paragraph}[1]{\vspace{.28em}\noindent\textbf{#1.}}
+\setlength{\abovecaptionskip}{.3em}
+\setlength{\belowcaptionskip}{-.2em}
+\setlength{\textfloatsep}{6pt plus 1pt minus 2pt}
+\setlength{\dbltextfloatsep}{7pt plus 1pt minus 2pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}

@@ -2,11 +2,11 @@
 \label{sec:approaches}
 
 \paragraph{Baseline, Curriculum, and H100 Setup}
-MiniPLE uses 18 layers ($d_{\text{model}}{=}640$, $d_{\text{ff}}{=}3,072$ $\text{ReLU}^2$, 8Q/2KV heads, $d_{\text{head}}{=}64$), pattern \texttt{GGLLLGLLLGLLLGLLLG} (6 global NoPE, 12 local RoPE $w{=}256$), $d_{\text{ple}}{=}64$, 144 sinks, and tied embeddings.
-Training runs 18,310 updates ($20{\times}4{\times}2,048{=}163,840$ targets/step; seed 1337, 0 inherited), 62 warmup steps (10.16M), and 5,493 linear cooldown steps after step 12,817 (2.10B).
-PR360 sampled softmax scores 10,240 (steps 1--10,437), 14,336 (10,438--12,817), and 32,768 candidates in cooldown; validation logs every 250 steps plus step 18,310 (74 points).
-We reconstructed \texttt{/vol/data/ultrafineweb\_3b} (fingerprint \texttt{2d5d8beb}, metadata \texttt{72b2c7cd}) from pinned Ultra-FineWeb L2~\cite{ultrafineweb_l2} and L3 QA/style~\cite{ultrafineweb_l3} (100\% L2 to 1.50B; 75/12.5/12.5\% to 2.10B; 50/25/25\% to 3.00B; 2.40B L2, 0.30B each L3).
-All 16 runs used one Modal H100 80GB HBM3 (driver 620.70.06, PyTorch 2.8.0+cu128, CUDA 12.8, FlashAttention 2.8.3.post1, \texttt{torch.compile} \texttt{max-autotune-no-cudagraphs}), keeping single-GPU parity while departing from RTX~3090.
+MiniPLE is an 18-layer, 640-dim transformer ($d_{\text{ff}}{=}3,072$ $\text{ReLU}^2$, 8Q/2KV heads of width 64) interleaving 12 local RoPE layers (window 256) with 6 global NoPE layers (\texttt{GGLLLGLLLGLLLGLLLG}), plus 64-dim PLE lookups, 144 attention sinks, and tied embeddings.
+Runs train from scratch (seed 1337) for 18,310 updates of 163,840 targets ($20{\times}4{\times}2,048$), with 62 warmup steps and 5,493 linear cooldown steps after step 12,817 (2.10B).
+PR360 sampled softmax scores 10,240 candidates through step 10,437 and 14,336 through step 12,817 before switching to full 32,768-vocabulary softmax in cooldown, while validation logs every 250 steps plus step 18,310 (74 points).
+We reconstructed the corpus from pinned Ultra-FineWeb L2~\cite{ultrafineweb_l2} and L3 QA/style~\cite{ultrafineweb_l3} splits under a three-stage curriculum: 100\% L2 to 1.50B, 75/12.5/12.5\% to 2.10B, and 50/25/25\% to 3.00B (2.40B L2 and 0.30B of each L3 split).
+All 16 runs used one Modal H100 80GB HBM3 GPU in BF16 with FlashAttention and \texttt{torch.compile}, preserving single-GPU parity (vs.\ RTX~3090); exact software versions and corpus hashes live in \texttt{result.json} and \texttt{evidence/corpus/metadata.json}.
 
 \begin{table*}[t]
   \centering
@@ -41,9 +41,7 @@ All 16 runs used one Modal H100 80GB HBM3 (driver 620.70.06, PyTorch 2.8.0+cu128
   \end{tabular}
 \end{table*}
 
-\paragraph{Evaluated Families, Pilots, and Synthesis}
-\Cref{tab:all_runs} spans seven families: decoupled \emph{Horizon LR} arms, \emph{Full MHA} (8 KV heads), \emph{PLE pre-norm} and \emph{static PLE scaling} ($\times 1, \times 8, \times\sqrt{640}$), \emph{Partial RoPE} (50\% global), \emph{Full softmax}, \emph{SwiGLU} ($d_{\text{ff}}{=}2,048$), and \emph{cosine/sqrt cooldown}.
-Prior pilots included 4$\times$200-step engineering checks (CE 5.22--5.67), 4$\times$1,500-step (245.8M-token) joint-LR pilots (1.34 GPU-h: ctrl 3.588, $1.5\times$ 3.513, $2.5\times$ 3.465, $4\times$ 3.446), and 4$\times$200-step GPU benches (A10 58.8k, L40S 151.3k, A100 188.1k, H100 420.0k tok/s).
-Failed/interrupted runs are preserved: initial SwiGLU stopped at step 30, earliest MHA pilot relaunched at step 150, \texttt{partial\_rope50} retried after an unlogged predecessor, and two replayed 3B runs (\texttt{horizon\_lr\_muon\_x4}, \texttt{ple\_scale\_d\_model}) remain descriptive.
-\emph{Worked ($\Delta\text{CE}\le -0.010$, no replay):} AdamW $4\times$, Full MHA ($+6.04\%$ params), Joint $4\times$, PLE pre-norm, and Static PLE $\times 8$.
-\emph{Did not:} partial RoPE, Muon $2\times$, full softmax, and sqrt cooldown fell short; SwiGLU, cosine cooldown, and Muon $4\times$ degraded CE.
+\paragraph{Evaluated Families and Synthesis}
+\Cref{tab:all_runs} spans seven families: decoupled \emph{Horizon LR} arms, \emph{Full MHA} (8 KV heads), \emph{PLE pre-norm} and \emph{static PLE scaling} ($\times 1, \times 8, \times\sqrt{640}$), \emph{Partial RoPE} (50\% global), \emph{Full softmax}, \emph{SwiGLU} ($d_{\text{ff}}{=}2,048$), and \emph{cosine/sqrt cooldown} branches; earlier pilots and interrupted runs are archived in \texttt{evidence/historical\_attempts.md}.
+Five clean runs met the $-0.010$-nat bar without replay: AdamW $4\times$ (alone and jointly with Muon), Full MHA ($+6.04\%$ params), PLE pre-norm, and static PLE $\times 8$.
+By contrast, Partial RoPE, Muon $2\times$, Full softmax, and sqrt cooldown fell short of $-0.010$ nats, while SwiGLU, cosine cooldown, and replayed Muon $4\times$ worsened CE.

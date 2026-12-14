@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.6.12)  11 DEC 2026 11:02
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.6.12)  14 DEC 2026 12:12
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -536,14 +536,14 @@ File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 (c:/texlive/2026/texmf-dist/tex/latex/microtype/mt-msb.cfg
 File: mt-msb.cfg 2005/06/01 v1.0 microtype config. file: AMS symbols (b) (RS)
 )
-LaTeX Font Info:    Trying to load font information for OT1+pcr on input line 4
+LaTeX Font Info:    Trying to load font information for OT1+pcr on input line 5
 .
 
 (c:/texlive/2026/texmf-dist/tex/latex/psnfss/ot1pcr.fd
 File: ot1pcr.fd 2001/06/04 font definitions for OT1/pcr.
 )
 LaTeX Font Info:    Font shape `OT1/pcr/m/it' in size <10> not available
-(Font)              Font shape `OT1/pcr/m/sl' tried instead on input line 4.
+(Font)              Font shape `OT1/pcr/m/sl' tried instead on input line 5.
 ) (./sec/1_intro.tex)
 (./sec/2_approaches.tex) (./sec/3_results.tex [1{c:/texlive/2026/texmf-var/font
 s/map/pdftex/updmap/pdftex.map}{c:/texlive/2026/texmf-dist/fonts/enc/dvips/base
@@ -554,10 +554,10 @@ s/map/pdftex/updmap/pdftex.map}{c:/texlive/2026/texmf-dist/fonts/enc/dvips/base
 <figures/validation_ce.pdf, id=45, 234.8775pt x 164.7756pt>
 File: figures/validation_ce.pdf Graphic file (type pdf)
 <use figures/validation_ce.pdf>
-Package pdftex.def Info: figures/validation_ce.pdf  used on input line 10.
+Package pdftex.def Info: figures/validation_ce.pdf  used on input line 11.
 (pdftex.def)             Requested size: 237.13594pt x 166.35916pt.
 LaTeX Font Info:    Trying to load font information for TS1+ptm on input line 5
-2.
+5.
  (c:/texlive/2026/texmf-dist/tex/latex/psnfss/ts1ptm.fd
 File: ts1ptm.fd 2001/06/04 font definitions for TS1/ptm.
 )) [2 <./figures/validation_ce.pdf>] (./main.bbl (./main.brf)
@@ -578,13 +578,13 @@ Package rerunfilecheck Info: File `main.brf' has not changed.
 (rerunfilecheck)             Checksum: 1313233E6E577530DE9B5C7BA0257EEC;422.
  ) 
 Here is how much of TeX's memory you used:
- 17036 strings out of 467167
- 281129 string characters out of 5413691
+ 17015 strings out of 467167
+ 280875 string characters out of 5413691
  798913 words of memory out of 5000000
- 45849 multiletter control sequences out of 15000+600000
- 664851 words of font info for 221 fonts, out of 8000000 for 9000
+ 45845 multiletter control sequences out of 15000+600000
+ 662734 words of font info for 209 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 89i,11n,98p,1001b,522s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 89i,11n,98p,1001b,524s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <c:/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb><c:/tex
 live/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi7.pfb><c:/texlive/2026/
 texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb><c:/texlive/2026/texmf-dist
@@ -601,10 +601,10 @@ b><c:/texlive/2026/texmf-dist/fonts/type1/urw/times/utmb8a.pfb><c:/texlive/2026
 /texmf-dist/fonts/type1/urw/times/utmbi8a.pfb><c:/texlive/2026/texmf-dist/fonts
 /type1/urw/times/utmr8a.pfb><c:/texlive/2026/texmf-dist/fonts/type1/urw/times/u
 tmri8a.pfb>
-Output written on main.pdf (3 pages, 257206 bytes).
+Output written on main.pdf (3 pages, 255842 bytes).
 PDF statistics:
  181 PDF objects out of 1000 (max. 8388607)
  134 compressed objects within 2 object streams
  20 named destinations out of 1000 (max. 500000)
- 60446 words of extra memory for PDF output out of 61914 (max. 10000000)
+ 56350 words of extra memory for PDF output out of 61914 (max. 10000000)
 

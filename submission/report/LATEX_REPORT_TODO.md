@@ -51,8 +51,10 @@ All abbreviated details remain preserved in full in the submission package:
 
 | Omitted / Abbreviated in 2-Page PDF | Full Artifact Path |
 |---|---|
-| Full 64-char SHA256 hashes (corpus shards, checkpoints, frozen assets) | `submission/SHA256SUMS`, `proposals/PROPOSAL.md`, `submission/evidence/corpus/metadata.json` |
-| Full local `train.sh` and bash reproduction scripts | `submission/REPORT.md` (lines 93--119), `proposals/PROPOSAL_ADAM.md` |
+| Exact software/driver stack (`driver 620.70.06`, `PyTorch 2.8.0+cu128`, `CUDA 12.8`, `FlashAttention 2.8.3.post1`, `torch.compile` `max-autotune-no-cudagraphs`) | `submission/result.json`, `submission/runs/horizon_lr_adamw_x4/env.txt`, `submission/runs/horizon_lr_control/env.txt` |
+| Packed corpus path (`/vol/data/ultrafineweb_3b`), logged fingerprint (`2d5d8beb...`), and metadata SHA256 (`72b2c7cd...`) | `submission/result.json`, `submission/evidence/corpus/metadata.json`, `submission/evidence/corpus/live_corpus_exposure_audit.json` |
+| Full 64-char SHA256 hashes & comparator prefixes (`control` `743bb1e8`, `horizon_lr_x4` `5e232391`, validation `cd9b0e5c`, tokenizer `78025606`, corpus shards) | `submission/SHA256SUMS`, `proposals/PROPOSAL.md`, `submission/evidence/corpus/metadata.json` |
+| Full local `train.sh`, `evaluate_loss.py` (b20 BF16), `evaluate.py` (b8), and `generate.py` (`temp=0`, 64 tok, seed 1337) reproduction commands | `submission/REPORT.md` (lines 93--119), `proposals/PROPOSAL_ADAM.md` |
 | Training-loss curves split by PR360 candidate count (`10,240` / `14,336` / `32,768`) | `submission/figures/training_objectives.svg`, `submission/figures/training_objectives.csv` |
 | All 16 runs' full precision metrics, attempt segments, and per-step validation curves | `submission/evidence/experiment_ledger.csv`, `submission/evidence/training_segments.csv`, `submission/figures/validation_ce.csv` |
 | Detailed 200-step, 1,500-step, GPU throughput pilots & failed attempt log | `submission/evidence/historical_attempts.md` |
@@ -60,5 +62,5 @@ All abbreviated details remain preserved in full in the submission package:
 | Full zero-shot benchmark JSONs (sample counts, exact 3-decimal metrics, SEs, task revisions) | `submission/runs/horizon_lr_adamw_x4/evaluation.json`, `submission/runs/horizon_lr_control/evaluation.json`, `submission/runs/horizon_lr_x4/evaluation.json` |
 | Verbatim 64-token greedy generation output and CLI arguments | `submission/evidence/demo.json`, `submission/scripts/modal_final_demo.py` |
 | Exact corpus & 16-token passage contamination reports | `submission/evidence/corpus/CORPUS_AUDIT.md`, `submission/evidence/corpus/live_corpus_exposure_audit.json`, `submission/evidence/PASSAGE_AUDIT.md` |
-| Per-app Modal billing table and container wall-clock breakdowns | `submission/evidence/modal_usage_by_app.csv`, `submission/evidence/billing/billing_by_resource.json` |
-| Machine-readable result record & check logs (`unittest`, `check_starter`, `verify_artifacts`) | `submission/result.json`, `submission/evidence/checks/` |
+| Per-app Modal billing table (`$0.42` control evals, `$0.03` demo, `$0.002` audit) and container wall-clock breakdowns | `submission/evidence/modal_usage_by_app.csv`, `submission/evidence/billing/billing_by_resource.json` |
+| Machine-readable result record & check logs (`unittest` 27.62s, `check_starter`, `verify_artifacts`) | `submission/result.json`, `submission/evidence/checks/` |

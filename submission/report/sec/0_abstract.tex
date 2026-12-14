@@ -1,5 +1,7 @@
 \begin{abstract}
-We select \textbf{Track~A (Quality at Equal Tokens)} for the MiniPLE scratch-pretraining challenge, targeting lower full-vocabulary validation cross-entropy (CE) at exactly 2,999,910,400 targets and an unchanged 146.5M parameter count.
-Hypothesizing that default learning-rate (LR) peaks under-train non-matrix parameters at 3B tokens, we decouple the dual optimizer---raising AdamW $4\times$ ($0.0006 \to 0.0024$) while holding Muon at $1\times$ ($0.0008$)---to speed embedding, per-layer embedding (PLE), norm, and sink learning without amplifying Muon's hidden-matrix weight decay.
-Across 16 controlled single-H100 runs on Modal, \texttt{horizon\_lr\_adamw\_x4} reaches \textbf{2.989155} frozen CE vs.\ \textbf{3.008139} control ($\Delta = -0.018984$ nats, clearing $-0.010$) and beats Joint $4\times$ by $-0.005536$ nats at zero extra parameters, while zero-shot Avg4 is \textbf{44.043\%} vs.\ \textbf{44.485\%} ($-0.442$~pp), framing a single-seed public-dev CE gain.
+We enter \textbf{Track~A (Quality at Equal Tokens)} of the MiniPLE scratch-pretraining challenge, targeting lower full-vocabulary validation cross-entropy (CE) at 146.5M parameters and exactly 2,999,910,400 targets.
+Hypothesizing that default learning rates under-train non-matrix parameters over a 3B-token horizon, we decouple the dual optimizer by raising AdamW $4\times$ ($0.0006 \to 0.0024$) while keeping Muon at $1\times$ ($0.0008$).
+This speeds embedding, per-layer embedding (PLE), normalization, and sink learning without amplifying Muon's hidden-matrix weight decay.
+Across 16 controlled single-H100 runs on Modal, \texttt{horizon\_lr\_adamw\_x4} lowers frozen CE from \textbf{3.008139} to \textbf{2.989155} ($\Delta = -0.018984$ nats, clearing $-0.010$) and beats Joint $4\times$ by $-0.005536$ nats at zero extra parameters.
+Its zero-shot Avg4 is \textbf{44.043\%} vs.\ \textbf{44.485\%} control ($-0.442$~pp), framing a single-seed public-dev CE gain.
 \end{abstract}

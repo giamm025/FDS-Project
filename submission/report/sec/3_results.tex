@@ -2,8 +2,9 @@
 \label{sec:results}
 
 \paragraph{Final Model and Selection Rationale}
-\texttt{horizon\_lr\_adamw\_x4} keeps the exact MiniPLE architecture: \textbf{146,496,016} total, trainable, and deployed parameters (tied embeddings counted once; 0 auxiliary), split into \textbf{87,736,320} Muon ($\lambda{=}0.1$, $\eta{=}0.0008$) and \textbf{58,759,696} AdamW ($\lambda{=}0.0$, $\eta{=}0.0024$) weights, with \textbf{108,748,432} active per token (dense plus one PLE row).
-We selected AdamW $4\times$ over \texttt{ablation\_a3\_mha\_kv8} (2.984171) because MHA adds 8,847,360 parameters ($+6.04\%$, 155.34M total, 117.60M active), confounding capacity with optimization, and over Joint $4\times$ (2.994691) because holding Muon at $1\times$ yields an extra $-0.005536$ nats at identical budget and zero replay.
+Our selected model, \texttt{horizon\_lr\_adamw\_x4}, preserves the exact MiniPLE architecture of \textbf{146,496,016} total, trainable, and deployed parameters (tied embeddings counted once, zero auxiliary), split into \textbf{87,736,320} Muon ($\eta{=}0.0008$, $\lambda{=}0.1$) and \textbf{58,759,696} AdamW ($\eta{=}0.0024$, $\lambda{=}0.0$) weights, with \textbf{108,748,432} active per token (dense plus one PLE row).
+Although \texttt{ablation\_a3\_mha\_kv8} reached 2.984171 CE, it adds 8,847,360 parameters ($+6.04\%$, 155.34M total), confounding capacity with optimization.
+We also preferred AdamW $4\times$ over Joint $4\times$ (2.994691) because holding Muon at $1\times$ gains an extra $-0.005536$ nats at equal budget and zero replay.
 
 \begin{figure}[t]
   \centering
@@ -12,12 +13,13 @@ We selected AdamW $4\times$ over \texttt{ablation\_a3\_mha\_kv8} (2.984171) beca
   \label{fig:val_ce}
 \end{figure}
 
-In \cref{fig:val_ce}, AdamW $4\times$ leads control at all 74 checkpoints, reaching \textbf{2.989155} vs.\ \textbf{3.008139} (batch-20 recheck; historical 3B 3.008161), while Joint $4\times$ leads early (step 1,500: 3.6259 vs.\ 3.6544) before trailing.
-Position-bucket CE improves uniformly: 3.219460 $\to$ 3.198796 (pos 0--255) and 2.977950 $\to$ \textbf{2.959206} ($-0.018744$ nats, pos 256--2047).
+In \cref{fig:val_ce}, AdamW $4\times$ leads control at all 74 checkpoints, ending at \textbf{2.989155} versus \textbf{3.008139} on the batch-20 recheck (historical 3B: 3.008161), whereas Joint $4\times$ leads early (3.6259 vs.\ 3.6544 at step 1,500) before trailing in cooldown.
+Position-bucket CE improves uniformly from 3.219460 to 3.198796 (pos 0--255) and from 2.977950 to \textbf{2.959206} ($-0.018744$ nats, pos 256--2047).
 
 \paragraph{Zero-Shot Benchmarks}
-\Cref{tab:benchmarks} reports full-suite accuracy (0 truncated) on pinned HellaSwag~\cite{hellaswag_hf}, PIQA~\cite{piqa_hf}, and ARC~\cite{ai2_arc_hf}.
-AdamW $4\times$ scores \textbf{44.043\%} Avg4, $-0.442$~pp below control (44.485\%) and $-0.507$~pp below the Dec~8 repeat (44.550\%; hist.\ 3B 44.641\%), while Joint $4\times$ leads (44.851\%); we claim lower CE, not benchmark gain.
+\Cref{tab:benchmarks} reports full-suite accuracy (zero truncated) on pinned HellaSwag~\cite{hellaswag_hf}, PIQA~\cite{piqa_hf}, and ARC~\cite{ai2_arc_hf}.
+AdamW $4\times$ reaches \textbf{44.043\%} Avg4, trailing control by $-0.442$~pp (44.485\%) and a Dec~8 repeat by $-0.507$~pp (44.550\%; historical 3B: 44.641\%), while Joint $4\times$ leads at 44.851\%.
+Accordingly, we frame this result as a next-token CE improvement rather than a downstream benchmark gain.
 
 \begin{table}[t]
   \centering
@@ -39,15 +41,16 @@ AdamW $4\times$ scores \textbf{44.043\%} Avg4, $-0.442$~pp below control (44.485
 \end{table}
 
 \paragraph{Correctness and Reproducibility}
-Checks pass: 82 unit tests (27.62s; LR peaks, schedules, resume, Modal flags, ablations), \texttt{check\_starter.py}, and \texttt{verify\_artifacts.py} (3 frozen assets).
-Snapshot \texttt{ebe22752} and \texttt{SHA256SUMS} verify \texttt{adamw\_x4} (\texttt{c223849c}), \texttt{control} (\texttt{743bb1e8}), \texttt{x4} (\texttt{5e232391}), val (\texttt{cd9b0e5c}), and tok (\texttt{78025606}).
-Reproduce via \texttt{modal\_run.py --action train --adamw-x4}, \texttt{evaluate\_loss.py} (b20 BF16), \texttt{evaluate.py} (b8), and \texttt{generate.py} (\texttt{temp=0}, 64 tok, seed 1337).
+All checks pass: 82 unit tests (LR peaks, schedules, resume, Modal flags), \texttt{check\_starter.py}, and \texttt{verify\_artifacts.py} on the three frozen assets.
+Code snapshot \texttt{ebe22752} and checkpoint \texttt{c223849c} are SHA256-verified, and training reproduces via \texttt{modal\_run.py --action train --adamw-x4}; full hashes and local eval/generation commands appear in \texttt{SHA256SUMS} and \texttt{REPORT.md}.
 
 \paragraph{Failure Analysis}
-(1)~\emph{Greedy repetition:} in \texttt{demo.json}, \texttt{adamw\_x4} reproduced CE 2.989155 (ppl 19.87) yet entered a 64-tok loop on ``The reason for the experiment was'' repeating a lab/field sentence.
-(2)~\emph{Muon-only reversal:} \texttt{horizon\_lr\_muon\_x4} led at step 1,500 (3.6748 vs.\ 3.6897) but ended at 3.019188 ($+0.011049$) with $\ge 119.6\text{M}$ replay after step 12,730.
-(3)~\emph{Corpus overlap:} exact matching found 15 spans covering \textbf{8,987/262,144 (3.43\%)} scored targets; a 16-tok screen flagged 21/357 val spans plus 39 HS, 3 PIQA, 3 ARC-E, and 1 ARC-C items (unadjudicated).
+Three concrete issues qualify our result.
+First, in \texttt{demo.json}, \texttt{adamw\_x4} reproduced CE 2.989155 (ppl 19.87) yet greedy 64-token generation from ``The reason for the experiment was'' collapsed into repeating a lab/field sentence.
+Second, Muon-only $4\times$ (\texttt{horizon\_lr\_muon\_x4}) led control at step 1,500 (3.6748 vs.\ 3.6897) but reversed to 3.019188 ($+0.011049$) after interruptions replayed $\ge 119.6\text{M}$ targets past step 12,730.
+Third, exact matching linked 15 spans to \textbf{8,987/262,144 (3.43\%)} scored validation targets, and a 16-token screen flagged 21/357 validation spans plus 39 HS, 3 PIQA, 3 ARC-E, and 1 ARC-C items (unadjudicated).
 
 \paragraph{Compute Cost and Limitations}
-Focal triad: 5.902 H100 GPU-h (ctrl 1.918, AdamW $4\times$ 2.087, Joint $4\times$ 1.897; peak alloc 19.29~GiB, reserved unlogged; 423.2k vs.\ 430.4k tok/s); 16 runs $\ge 30.584$ GPU-h; attributed Modal billing \$10.21 (\$9.38 train, \$0.38 eval, \$0.42 ctrl evals, \$0.03 demo, \$0.002 audit; cross-attempt unconsolidated).
-Limits: single seed (1337), dev-only (held-out pending), H100 vs.\ RTX~3090, 3.43\% overlap, $-0.442$~pp Avg4, Muon LR--WD coupling.
+The focal triad took 5.902 H100 GPU-h (control 1.918, AdamW $4\times$ 2.087, Joint $4\times$ 1.897) at 19.29~GiB peak allocated VRAM (reserved unlogged) and 423.2k--430.4k targets/s, and all 16 runs used $\ge 30.584$ GPU-h.
+Attributed Modal billing totals \$10.21 (\$9.38 train, \$0.38 eval, plus control evals, demo, and audit); cross-attempt exploratory spend is unconsolidated.
+Key limitations are single-seed (1337) dev selection (held-out pending), H100 vs.\ RTX~3090, 3.43\% overlap, the $-0.442$~pp Avg4 drop, and Muon LR--weight-decay coupling.

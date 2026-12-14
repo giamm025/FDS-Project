@@ -1,13 +1,23 @@
 \section{Introduction}
 \label{sec:intro}
 
-The MiniPLE challenge benchmarks scratch pretraining of a 146.5M decoder-only LM (32,768 vocabulary, 2,048 context) inspired by compact modern recipes~\cite{karpathy_nanogpt,modded_nanogpt}.
-Models start from random weights, consume exactly 2,999,910,400 non-padding targets, and are scored by full-vocabulary next-token cross-entropy (CE) on a frozen $128 \times 2,048$ stream (262,144 targets; historical 3B target 3.0081611946225166).
+The MiniPLE Challenge requires pre-training from scratch a \textit{decoder-only} language model with 146.5 million parameters (vocabulary of 32,768 items, context length of 2,048 tokens), inspired by modern compact architectures~\cite{karpathy_nanogpt,modded_nanogpt}.
 
-\paragraph{Track Choice and Hypothesis}
-We choose \textbf{Track~A (Quality at Equal Tokens)} because fixing corpus, tokens, and parameter count gives the cleanest causal attribution.
-Alternative tracks add confounds or hardware mismatches: Track~B varies stopping horizons, Track~C requires RTX~3090 wall-clock timing (we ran on Modal H100s), Track~D alters data mixtures, and Tracks~E/F adapt a pretrained 50B checkpoint.
-Since our reconstructed corpus differs from historical slices, we compare against a matched control on the same corpus using a $-0.010$-nat bar.
-MiniPLE assigns hidden 2D matrices to Muon~\cite{jordan_muon,moonlight2025} ($\eta{=}0.0008$, $\lambda{=}0.1$) and non-matrix weights---embeddings, per-layer embedding (PLE) lookups, RMSNorm gains, and sinks---to AdamW ($\eta{=}0.0006$, $\lambda{=}0.0$).
-Over 3B tokens, we hypothesize that these non-matrix weights are under-trained, whereas scaling Muon $4\times$ quadruples integrated weight decay ($1.2426 \to 4.9706$).
-Raising only AdamW $4\times$ ($0.0024$) while keeping Muon at $1\times$ ($0.0008$) should speed embedding and PLE learning cleanly, beating both control and Joint $4\times$.
+The provided model starts from random weights, processes exactly 2,999,910,400 target tokens, and is evaluated via \textit{next-token cross-entropy} (CE), considering the full vocabulary over a fixed data stream of $128 \times 2,048$ tokens (262,144 targets; the historical baseline value, based on 3 billion tokens, is 3.0081611946225166).
+
+\paragraph{Track Selection}
+We chose Track~A, as it offers the opportunity to better understand how fundamental optimization dynamics affect training performance (e.g., learning rates, optimizers, and cooldown schedules). While tracks such as Track~E or Track~F offer more extensive hands-on software engineering and pipeline development, they require substantial compute resources for iterative experimentation. Since we do not have a dedicated GPU to test every implementation, we decided to focus on Track~A.
+
+\paragraph{Hypothesis}
+The reference model uses two optimizers for different parameter groups: 
+\begin{itemize}
+\item \textbf{Muon:} for the main hidden matrices, with a peak learning rate of $0.0008$.
+\item \textbf{AdamW:} for embeddings, PLE, normalization parameters, and attention sinks, with a peak learning rate of $0.0006$.
+\end{itemize}
+Our hypothesis is that, over a training horizon of approximately 3B tokens, increasing AdamW's learning rate while keeping Muon's unchanged can decrease the final validation cross-entropy computed over the full vocabulary. 
+
+\paragraph{Experimental protocol}
+The training corpus used in our experiments was reconstructed locally employing the provided preparation pipeline. Since the historical baseline model was trained on 3B tokens derived from different portions of the source corpus, the resulting training files are not byte-identical. Consequently, for each candidate model we trained a corresponding control model on the same reconstructed corpus. Then, we considered a CE improvement of at least $0.010$ nats to be practically meaningful, as specified in our experimental proposal.
+We also performed a "Joint $4\times$" ablation, which involves increasing both AdamW and Muon learning rates by a factor of 4; this allows us to determine whether any improvement derives specifically from AdamW or simply from increasing the learning rates for both optimized parameter groups.
+
+\newpage

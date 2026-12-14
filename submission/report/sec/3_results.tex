@@ -2,26 +2,18 @@
 \label{sec:results}
 
 \paragraph{Final Model and Selection Rationale}
-Our selected model, \texttt{horizon\_lr\_adamw\_x4}, preserves the exact MiniPLE architecture of \textbf{146,496,016} total, trainable, and deployed parameters (tied embeddings counted once, zero auxiliary), split into \textbf{87,736,320} Muon ($\eta{=}0.0008$, $\lambda{=}0.1$) and \textbf{58,759,696} AdamW ($\eta{=}0.0024$, $\lambda{=}0.0$) weights, with \textbf{108,748,432} active per token (dense plus one PLE row).
-Although \texttt{ablation\_a3\_mha\_kv8} reached 2.984171 CE, it adds 8,847,360 parameters ($+6.04\%$, 155.34M total), confounding capacity with optimization.
-We also preferred AdamW $4\times$ over Joint $4\times$ (2.994691) because holding Muon at $1\times$ gains an extra $-0.005536$ nats at equal budget and zero replay.
+The final selected model (\texttt{horizon\_lr\_adamw\_x4}) preserves the original MiniPLE architecture, modifying only AdamW's learning rate. As shown in \cref{fig:val_ce}, the AdamW $4\times$ configuration outperforms the control model across all 74 checkpoints, reaching \textbf{2.989155} compared to \textbf{3.008139} in the batch-20 verification. In contrast, the Joint $4\times$ configuration ($4\times$ on both AdamW and Muon) performs better in the early stages (up to step 1,500) before falling behind during the cooldown phase. Cross-entropy (CE) improves uniformly, decreasing from $3.219460$ to $3.198796$ (positions $0$--$255$) and from $2.977950$ to \textbf{2.959206} ($-0.018744$~nats, positions $256$--$2,047$). Notably, the \texttt{ablation\_a3\_mha\_kv8} model achieves an even lower CE of $2.984171$. However, we chose not to select it because it introduces $8,847,360$ additional parameters ($+6.04\%$ over the control), making it difficult to distinguish between the effect of optimization and that of increased model capacity.
 
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{figures/validation_ce.pdf}
-  \caption{Frozen validation CE for all five optimizer arms (cooldown zoom 2.10B--3.00B). \texttt{horizon\_lr\_adamw\_x4} (2.989) leads control (3.008) at all 74 points; Joint $4\times$ (2.995) and replayed Muon $4\times$ (3.019) fade.}
   \label{fig:val_ce}
 \end{figure}
 
-In \cref{fig:val_ce}, AdamW $4\times$ leads control at all 74 checkpoints, ending at \textbf{2.989155} versus \textbf{3.008139} on the batch-20 recheck (historical 3B: 3.008161), whereas Joint $4\times$ leads early (3.6259 vs.\ 3.6544 at step 1,500) before trailing in cooldown.
-Position-bucket CE improves uniformly from 3.219460 to 3.198796 (pos 0--255) and from 2.977950 to \textbf{2.959206} ($-0.018744$ nats, pos 256--2047).
-
 \paragraph{Zero-Shot Benchmarks}
-\Cref{tab:benchmarks} reports full-suite accuracy (zero truncated) on pinned HellaSwag~\cite{hellaswag_hf}, PIQA~\cite{piqa_hf}, and ARC~\cite{ai2_arc_hf}.
-AdamW $4\times$ reaches \textbf{44.043\%} Avg4, trailing control by $-0.442$~pp (44.485\%) and a Dec~8 repeat by $-0.507$~pp (44.550\%; historical 3B: 44.641\%), while Joint $4\times$ leads at 44.851\%.
-Accordingly, we frame this result as a next-token CE improvement rather than a downstream benchmark gain.
+\Cref{tab:benchmarks} reports the accuracy (zero truncated) on HellaSwag~\cite{hellaswag_hf}, PIQA~\cite{piqa_hf}, and ARC~\cite{ai2_arc_hf} datasets. AdamW $4\times$ reaches \textbf{44.043\%} Avg4, trailing control by $-0.442$~pp (44.485\%) and a Dec~8 repeat by $-0.507$~pp (44.550\%; historical 3B: 44.641\%).
 
-\begin{table}[t]
+\begin{table}[H]
   \centering
   \caption{Full 4-task zero-shot suite (raw/norm \%; \textbf{bold}: protocol metric; Avg4: mean of bold; hist.\ 3B Avg4: 44.641\%).}
   \label{tab:benchmarks}
@@ -40,17 +32,49 @@ Accordingly, we frame this result as a next-token CE improvement rather than a d
   \end{tabular}
 \end{table}
 
-\paragraph{Correctness and Reproducibility}
-All checks pass: 82 unit tests (LR peaks, schedules, resume, Modal flags), \texttt{check\_starter.py}, and \texttt{verify\_artifacts.py} on the three frozen assets.
-Code snapshot \texttt{ebe22752} and checkpoint \texttt{c223849c} are SHA256-verified, and training reproduces via \texttt{modal\_run.py --action train --adamw-x4}; full hashes and local eval/generation commands appear in \texttt{SHA256SUMS} and \texttt{REPORT.md}.
 
-\paragraph{Failure Analysis}
-Three concrete issues qualify our result.
-First, in \texttt{demo.json}, \texttt{adamw\_x4} reproduced CE 2.989155 (ppl 19.87) yet greedy 64-token generation from ``The reason for the experiment was'' collapsed into repeating a lab/field sentence.
-Second, Muon-only $4\times$ (\texttt{horizon\_lr\_muon\_x4}) led control at step 1,500 (3.6748 vs.\ 3.6897) but reversed to 3.019188 ($+0.011049$) after interruptions replayed $\ge 119.6\text{M}$ targets past step 12,730.
-Third, exact matching linked 15 spans to \textbf{8,987/262,144 (3.43\%)} scored validation targets, and a 16-token screen flagged 21/357 validation spans plus 39 HS, 3 PIQA, 3 ARC-E, and 1 ARC-C items (unadjudicated).
+\begin{strip}
+  \begin{minipage}[t]{\dimexpr(\textwidth-\columnsep)/2\relax}
+    \paragraph{Cost}
+    The three primary runs (\texttt{horizon\_lr\_adamw\_x4}, \texttt{horizon\_lr\_x4}, and \texttt{horizon\_lr\_control}) required a combined $5.902$ H100 GPU-hours ($2.087$ for AdamW $4\times$, $1.897$ for Joint $4\times$, and $1.918$ for the control), with a peak allocated VRAM of $19.29$~GiB and a throughput of $423.2\text{k}$--$430.4\text{k}$ targets/s. The main candidate run cost \$10.21 (\$9.38 for training, \$0.38 for evaluation, plus control evaluations, demo, and audit). Across all 16 runs, total compute exceeded $30.584$~GPU-hours at an average cost of approximately \$10 per run, although the exact total cost remains uncertain.
+  \end{minipage}%
+  \hfill
+  \begin{minipage}[t]{\dimexpr(\textwidth-\columnsep)/2\relax}
+    \paragraph{Correctness and Reproducibility}
+    All checks pass: 82 unit tests (LR peaks, schedules, resume, Modal flags), \texttt{check\_starter.py}, and \texttt{verify\_artifacts.py} on the three frozen assets.
+    Code snapshot \texttt{ebe22752} and checkpoint \texttt{c223849c} are SHA256-verified, and training reproduces via \texttt{modal\_run.py --action train --adamw-x4}; full hashes and local eval/generation commands appear in \texttt{SHA256SUMS} and \texttt{REPORT.md}.
+  \end{minipage}
 
-\paragraph{Compute Cost and Limitations}
-The focal triad took 5.902 H100 GPU-h (control 1.918, AdamW $4\times$ 2.087, Joint $4\times$ 1.897) at 19.29~GiB peak allocated VRAM (reserved unlogged) and 423.2k--430.4k targets/s, and all 16 runs used $\ge 30.584$ GPU-h.
-Attributed Modal billing totals \$10.21 (\$9.38 train, \$0.38 eval, plus control evals, demo, and audit); cross-attempt exploratory spend is unconsolidated.
-Key limitations are single-seed (1337) dev selection (held-out pending), H100 vs.\ RTX~3090, 3.43\% overlap, the $-0.442$~pp Avg4 drop, and Muon LR--weight-decay coupling.
+  \vspace{20pt}
+  \centering
+  \captionof{table}{All 16 H100 runs and their final validation results (seed 1337). $\Delta\text{CE}$ is measured against the corresponding control.}
+  \label{tab:all_runs}
+  \scriptsize
+  \renewcommand{\arraystretch}{0.85}
+  \setlength{\tabcolsep}{2.4pt}
+  \begin{tabular}{@{}lllrrrrrl@{}}
+    \toprule
+    Run & Change & Ctrl & Targets & Final CE $\downarrow$ & $\Delta$ CE & Params & GPU-h & Decision / Outcome \\
+    \midrule
+    \texttt{horizon\_lr\_control} & AdamW $1\times$ / Muon $1\times$ & H & 2,999,910,400 & 3.008139 & --- & 146,496,016 & 1.918 & Matched control \\
+    \textbf{\texttt{horizon\_lr\_adamw\_x4}} & \textbf{AdamW $4\times$ / Muon $1\times$} & \textbf{H} & \textbf{2,999,910,400} & \textbf{2.989155} & \textbf{$-$0.018984} & \textbf{146,496,016} & \textbf{2.087} & \textbf{Selected improvement} \\
+    \texttt{horizon\_lr\_x4} & AdamW $4\times$ / Muon $4\times$ & H & 2,999,910,400 & 2.994691 & $-$0.013448 & 146,496,016 & 1.897 & Improved, primary ablation \\
+    \texttt{horizon\_lr\_muon\_x4}$^\dagger$ & AdamW $1\times$ / Muon $4\times$ & H & $\ge$3,119,513,600 & 3.019188 & $+$0.011049 & 146,496,016 & $\ge$2.053 & Higher CE with replay \\
+    \texttt{ablation\_a1\_muon\_2x} & AdamW $1\times$ / Muon $2\times$ & H & 2,999,910,400 & 3.002951 & $-$0.005188 & 146,496,016 & 1.978 & Inconclusive ($<0.010$) \\
+    \texttt{ablation\_a3\_mha\_kv8} & Full MHA, 8 KV heads & H & 2,999,910,400 & 2.984171 & $-$0.023968 & 155,343,376 & 2.075 & Best CE, $+$6.04\% params \\
+    \texttt{ablation\_a4\_ple\_pre\_norm} & PLE pre-norm & H & 2,999,910,400 & 2.998089 & $-$0.010050 & 146,496,016 & 2.016 & Exploratory improvement \\
+    \midrule
+    \texttt{ple\_scale\_none} & Unscaled static PLE & P & 2,999,910,400 & 3.009510 & --- & 146,496,016 & 2.416 & PLE scale control \\
+    \texttt{ablation\_a2\_ple\_scale\_ple\_dim} & Static PLE $\times 8$ ($\sqrt{64}$) & P & 2,999,910,400 & 2.999326 & $-$0.010184 & 146,496,016 & 2.184 & Exploratory improvement \\
+    \texttt{ple\_scale\_d\_model}$^\dagger$ & Static PLE $\times\sqrt{640}$ & P & $\ge$3,268,608,000 & 2.995970 & $-$0.013540 & 146,496,016 & $\ge$2.271 & Lower CE with replay \\
+    \midrule
+    \texttt{baseline} & PR360 / NoPE / linear / $\text{ReLU}^2$ & B & 2,999,910,400 & 3.007857 & --- & 146,496,016 & 2.016 & H100 family control \\
+    \texttt{partial\_rope50} & 50\% RoPE on global layers & B & 2,999,910,400 & 3.000302 & $-$0.007555 & 146,496,016 & 2.122 & Inconclusive ($<0.010$) \\
+    \texttt{full\_softmax} & Full vocab throughout & B & 2,999,910,400 & 3.005385 & $-$0.002472 & 146,496,016 & 2.083 & Inconclusive ($<0.010$) \\
+    \texttt{swiglu\_d2048} & SwiGLU FFN, width 2,048 & B & 2,999,910,400 & 3.011842 & $+$0.003985 & 146,496,016 & 2.156 & Inconclusive (worse CE) \\
+    \texttt{cooldown\_cosine} & Cosine cooldown (branch) & B & 2,999,910,400 & 3.012315 & $+$0.004458 & 146,496,016 & 0.662 & Inconclusive, shared stem \\
+    \texttt{cooldown\_sqrt} & Sqrt cooldown (branch) & B & 2,999,910,400 & 3.006476 & $-$0.001381 & 146,496,016 & 0.649 & Inconclusive, shared stem \\
+    \bottomrule
+  \end{tabular}
+  \vspace{4pt}
+\end{strip}

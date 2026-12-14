@@ -1,47 +1,29 @@
 \section{Evaluated Approaches}
 \label{sec:approaches}
 
-\paragraph{Baseline, Curriculum, and H100 Setup}
-MiniPLE is an 18-layer, 640-dim transformer ($d_{\text{ff}}{=}3,072$ $\text{ReLU}^2$, 8Q/2KV heads of width 64) interleaving 12 local RoPE layers (window 256) with 6 global NoPE layers (\texttt{GGLLLGLLLGLLLGLLLG}), plus 64-dim PLE lookups, 144 attention sinks, and tied embeddings.
-Runs train from scratch (seed 1337) for 18,310 updates of 163,840 targets ($20{\times}4{\times}2,048$), with 62 warmup steps and 5,493 linear cooldown steps after step 12,817 (2.10B).
-PR360 sampled softmax scores 10,240 candidates through step 10,437 and 14,336 through step 12,817 before switching to full 32,768-vocabulary softmax in cooldown, while validation logs every 250 steps plus step 18,310 (74 points).
-We reconstructed the corpus from pinned Ultra-FineWeb L2~\cite{ultrafineweb_l2} and L3 QA/style~\cite{ultrafineweb_l3} splits under a three-stage curriculum: 100\% L2 to 1.50B, 75/12.5/12.5\% to 2.10B, and 50/25/25\% to 3.00B (2.40B L2 and 0.30B of each L3 split).
-All 16 runs used one Modal H100 80GB HBM3 GPU in BF16 with FlashAttention and \texttt{torch.compile}, preserving single-GPU parity (vs.\ RTX~3090); exact software versions and corpus hashes live in \texttt{result.json} and \texttt{evidence/corpus/metadata.json}.
+\paragraph{Shared Model and Training Setup}
+MiniPLE is an 18-layer transformer model with a hidden dimension of 640 ($d_{\text{ff}}{=}3,072$, $\text{ReLU}^2$ activation, 8 query heads, and 2 key-value heads with a head dimension of 64). It alternates between 12 layers using local RoPE (window size 256) and 6 layers using global NoPE (following the pattern \texttt{GGLLLGLLLGLLLGLLLG}), and incorporates 64-dimensional PLE lookups, 144 ''attention sinks'', and tied embeddings. Training is performed from scratch (seed 1337) for 18,310 updates, each covering 163,840 targets ($20{\times}4{\times}2,048$). The optimization schedule includes 62 warmup steps and a linear cooldown phase of 5,493 steps starting at step 12,817 ($2.10\text{B}$ tokens). For the output layer, the PR360 sampled-softmax approximation uses 10,240 candidates up to step 10,437 and 14,336 candidates up to step 12,817, before transitioning to a full softmax over the 32,768-token vocabulary during cooldown. Validation is conducted every 250 steps plus at the final step 18,310 (74 evaluation points in total).
 
-\begin{table*}[t]
-  \centering
-  \caption{All 16 H100 runs at 3B targets (seed 1337). $\Delta\text{CE}$ vs.\ control (\textbf{H}=\texttt{horizon\_lr\_control}, \textbf{P}=\texttt{ple\_scale\_none}, \textbf{B}=\texttt{baseline}); cooldown branches share stem (899.97M new); GPU-h=new work; $\dagger$: replay ($\ge 119.6\text{M}$ Muon $4\times$, $\ge 268.7\text{M}$ PLE).}
-  \label{tab:all_runs}
-  \scriptsize
-  \renewcommand{\arraystretch}{0.85}
-  \setlength{\tabcolsep}{2.4pt}
-  \begin{tabular}{@{}lllrrrrrl@{}}
-    \toprule
-    Run & Change & Ctrl & Targets & Final CE $\downarrow$ & $\Delta$ CE & Params & GPU-h & Decision / Outcome \\
-    \midrule
-    \texttt{horizon\_lr\_control} & AdamW $1\times$ / Muon $1\times$ & H & 2,999,910,400 & 3.008139 & --- & 146,496,016 & 1.918 & Matched control \\
-    \textbf{\texttt{horizon\_lr\_adamw\_x4}} & \textbf{AdamW $4\times$ / Muon $1\times$} & \textbf{H} & \textbf{2,999,910,400} & \textbf{2.989155} & \textbf{$-$0.018984} & \textbf{146,496,016} & \textbf{2.087} & \textbf{Selected improvement} \\
-    \texttt{horizon\_lr\_x4} & AdamW $4\times$ / Muon $4\times$ & H & 2,999,910,400 & 2.994691 & $-$0.013448 & 146,496,016 & 1.897 & Improved, primary ablation \\
-    \texttt{horizon\_lr\_muon\_x4}$^\dagger$ & AdamW $1\times$ / Muon $4\times$ & H & $\ge$3,119,513,600 & 3.019188 & $+$0.011049 & 146,496,016 & $\ge$2.053 & Higher CE with replay \\
-    \texttt{ablation\_a1\_muon\_2x} & AdamW $1\times$ / Muon $2\times$ & H & 2,999,910,400 & 3.002951 & $-$0.005188 & 146,496,016 & 1.978 & Inconclusive ($<0.010$) \\
-    \texttt{ablation\_a3\_mha\_kv8} & Full MHA, 8 KV heads & H & 2,999,910,400 & 2.984171 & $-$0.023968 & 155,343,376 & 2.075 & Best CE, $+$6.04\% params \\
-    \texttt{ablation\_a4\_ple\_pre\_norm} & PLE pre-norm & H & 2,999,910,400 & 2.998089 & $-$0.010050 & 146,496,016 & 2.016 & Exploratory improvement \\
-    \midrule
-    \texttt{ple\_scale\_none} & Unscaled static PLE & P & 2,999,910,400 & 3.009510 & --- & 146,496,016 & 2.416 & PLE scale control \\
-    \texttt{ablation\_a2\_ple\_scale\_ple\_dim} & Static PLE $\times 8$ ($\sqrt{64}$) & P & 2,999,910,400 & 2.999326 & $-$0.010184 & 146,496,016 & 2.184 & Exploratory improvement \\
-    \texttt{ple\_scale\_d\_model}$^\dagger$ & Static PLE $\times\sqrt{640}$ & P & $\ge$3,268,608,000 & 2.995970 & $-$0.013540 & 146,496,016 & $\ge$2.271 & Lower CE with replay \\
-    \midrule
-    \texttt{baseline} & PR360 / NoPE / linear / $\text{ReLU}^2$ & B & 2,999,910,400 & 3.007857 & --- & 146,496,016 & 2.016 & H100 family control \\
-    \texttt{partial\_rope50} & 50\% RoPE on global layers & B & 2,999,910,400 & 3.000302 & $-$0.007555 & 146,496,016 & 2.122 & Inconclusive ($<0.010$) \\
-    \texttt{full\_softmax} & Full vocab throughout & B & 2,999,910,400 & 3.005385 & $-$0.002472 & 146,496,016 & 2.083 & Inconclusive ($<0.010$) \\
-    \texttt{swiglu\_d2048} & SwiGLU FFN, width 2,048 & B & 2,999,910,400 & 3.011842 & $+$0.003985 & 146,496,016 & 2.156 & Inconclusive (worse CE) \\
-    \texttt{cooldown\_cosine} & Cosine cooldown (branch) & B & 2,999,910,400 & 3.012315 & $+$0.004458 & 146,496,016 & 0.662 & Inconclusive, shared stem \\
-    \texttt{cooldown\_sqrt} & Sqrt cooldown (branch) & B & 2,999,910,400 & 3.006476 & $-$0.001381 & 146,496,016 & 0.649 & Inconclusive, shared stem \\
-    \bottomrule
-  \end{tabular}
-\end{table*}
+\paragraph{Curriculum}
+The training corpus was reconstructed locally from the Ultra-FineWeb L2~\cite{ultrafineweb_l2} and L3 (QA/style)~\cite{ultrafineweb_l3} datasets following a three-stage data-mixing curriculum: 
+\begin{itemize}
+    \item $100\%$ L2 up to $1.50\text{B}$ tokens.
+    \item $75/12.5/12.5\%$ (L2 / QA / style) from $1.50\text{B}$ to $2.10\text{B}$ tokens.
+    \item $50/25/25\%$ during the final cooldown up to $3.00\text{B}$ tokens.
+\end{itemize}
+
+\paragraph{H100 Setup and Reproducibility}
+All 16 experimental runs were executed on a NVIDIA H100 80GB HBM3 GPU using \texttt{BF16} mixed precision, FlashAttention, and \texttt{torch.compile}. We followed the same single-GPU training and evaluation protocol as the RTX~3090 reference, including the token budget, validation procedure, and loss definition. Exact software versions, environment details, and corpus SHA-256 hashes are recorded in \texttt{result.json} and \texttt{evidence/corpus/metadata.json}.
 
 \paragraph{Evaluated Families and Synthesis}
-\Cref{tab:all_runs} spans seven families: decoupled \emph{Horizon LR} arms, \emph{Full MHA} (8 KV heads), \emph{PLE pre-norm} and \emph{static PLE scaling} ($\times 1, \times 8, \times\sqrt{640}$), \emph{Partial RoPE} (50\% global), \emph{Full softmax}, \emph{SwiGLU} ($d_{\text{ff}}{=}2,048$), and \emph{cosine/sqrt cooldown} branches; earlier pilots and interrupted runs are archived in \texttt{evidence/historical\_attempts.md}.
-Five clean runs met the $-0.010$-nat bar without replay: AdamW $4\times$ (alone and jointly with Muon), Full MHA ($+6.04\%$ params), PLE pre-norm, and static PLE $\times 8$.
-By contrast, Partial RoPE, Muon $2\times$, Full softmax, and sqrt cooldown fell short of $-0.010$ nats, while SwiGLU, cosine cooldown, and replayed Muon $4\times$ worsened CE.
+\Cref{tab:all_runs} spans seven experimental families across 16 runs (earlier pilots and interrupted runs are archived in \texttt{evidence/historical\_attempts.md}):
+
+\begin{itemize}
+    \item \textbf{Decoupled Horizon LR Arms:} We scaled AdamW's and Muon's peak learning rates independently or jointly.
+    \item \textbf{Full MHA:} We expanded key-value projections from 2 to 8 heads to match the query heads.
+    \item \textbf{PLE Pre-Norm and Static Scaling:} We applied pre-normalization to Per-Layer Embeddings (PLE) and tested static lookup multipliers ($\times 1$, $\times 8$, and $\times \sqrt{640}$).
+    \item \textbf{Partial RoPE:} We applied rotary position embeddings to $50\%$ of the dimensions on the global layers.
+    \item \textbf{Full Softmax:} We replaced the PR360 sampled-softmax approximation with full-vocabulary softmax.
+    \item \textbf{SwiGLU:} We replaced the default $\text{ReLU}^2$ feed-forward network with a parameter-matched SwiGLU block.
+    \item \textbf{Cosine and Sqrt Cooldown Branches:} We modified the learning-rate schedules in the cooldown phase implementing functions based on cosine and square root.
+\end{itemize}

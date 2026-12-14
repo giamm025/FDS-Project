@@ -1,7 +1,7 @@
 \section{Evaluated Approaches}
 \label{sec:approaches}
 
-\paragraph{Shared Model and Training Setup}
+\paragraph{Baseline}
 MiniPLE is an 18-layer transformer model with a hidden dimension of 640 ($d_{\text{ff}}{=}3,072$, $\text{ReLU}^2$ activation, 8 query heads, and 2 key-value heads with a head dimension of 64). It alternates between 12 layers using local RoPE (window size 256) and 6 layers using global NoPE (following the pattern \texttt{GGLLLGLLLGLLLGLLLG}), and incorporates 64-dimensional PLE lookups, 144 ''attention sinks'', and tied embeddings. Training is performed from scratch (seed 1337) for 18,310 updates, each covering 163,840 targets ($20{\times}4{\times}2,048$). The optimization schedule includes 62 warmup steps and a linear cooldown phase of 5,493 steps starting at step 12,817 ($2.10\text{B}$ tokens). For the output layer, the PR360 sampled-softmax approximation uses 10,240 candidates up to step 10,437 and 14,336 candidates up to step 12,817, before transitioning to a full softmax over the 32,768-token vocabulary during cooldown. Validation is conducted every 250 steps plus at the final step 18,310 (74 evaluation points in total).
 
 \paragraph{Curriculum}
@@ -13,10 +13,10 @@ The training corpus was reconstructed locally from the Ultra-FineWeb L2~\cite{ul
 \end{itemize}
 
 \paragraph{H100 Setup and Reproducibility}
-All 16 experimental runs were executed on a NVIDIA H100 80GB HBM3 GPU using \texttt{BF16} mixed precision, FlashAttention, and \texttt{torch.compile}. We followed the same single-GPU training and evaluation protocol as the RTX~3090 reference, including the token budget, validation procedure, and loss definition. Exact software versions, environment details, and corpus SHA-256 hashes are recorded in \texttt{result.json} and \texttt{evidence/corpus/metadata.json}.
+All 16 experimental runs were executed on \texttt{modal.com}, using a NVIDIA H100 80GB HBM3 GPU with \texttt{BF16} mixed precision, FlashAttention, and \texttt{torch.compile}. We followed the same single-GPU training and evaluation protocol as the RTX~3090 reference, including the token budget, validation procedure, and loss definition. Exact software versions, environment details, and corpus SHA-256 hashes are recorded in \texttt{result.json} and \texttt{evidence/corpus/metadata.json}.
 
 \paragraph{Evaluated Families and Synthesis}
-\Cref{tab:all_runs} spans seven experimental families across 16 runs (earlier pilots and interrupted runs are archived in \texttt{evidence/historical\_attempts.md}):
+\Cref{tab:all_runs} spans seven experimental families across 16 runs:
 
 \begin{itemize}
     \item \textbf{Decoupled Horizon LR Arms:} We scaled AdamW's and Muon's peak learning rates independently or jointly.
@@ -27,3 +27,4 @@ All 16 experimental runs were executed on a NVIDIA H100 80GB HBM3 GPU using \tex
     \item \textbf{SwiGLU:} We replaced the default $\text{ReLU}^2$ feed-forward network with a parameter-matched SwiGLU block.
     \item \textbf{Cosine and Sqrt Cooldown Branches:} We modified the learning-rate schedules in the cooldown phase implementing functions based on cosine and square root.
 \end{itemize}
+Earlier pilots and interrupted runs are archived in \texttt{evidence/historical\_attempts.md}.

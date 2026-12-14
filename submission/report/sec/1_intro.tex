@@ -6,7 +6,7 @@ The MiniPLE Challenge requires pre-training from scratch a \textit{decoder-only}
 The provided model starts from random weights, processes exactly 2,999,910,400 target tokens, and is evaluated via \textit{next-token cross-entropy} (CE), considering the full vocabulary over a fixed data stream of $128 \times 2,048$ tokens (262,144 targets; the historical baseline value, based on 3 billion tokens, is 3.0081611946225166).
 
 \paragraph{Track Selection}
-We chose Track~A, as it offers the opportunity to better understand how fundamental optimization dynamics affect training performance (e.g., learning rates, optimizers, and cooldown schedules). While tracks such as Track~E or Track~F offer more extensive hands-on software engineering and pipeline development, they require substantial compute resources for iterative experimentation. Since we do not have a dedicated GPU to test every implementation, we decided to focus on Track~A.
+We chose Track~A, as it offers the opportunity to better understand how fundamental optimization dynamics affect training performance (e.g., learning rates, optimizers, and cooldown schedules). Other appealing tracks, such as Track~E or Track~F, allow for a more hands-on, programming-oriented project. However, they require substantial compute resources for iterative experimentation. Since we do not have a dedicated GPU to test every implementation, we decided to focus on Track~A.
 
 \paragraph{Hypothesis}
 The reference model uses two optimizers for different parameter groups: 

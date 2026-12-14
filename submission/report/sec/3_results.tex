@@ -2,7 +2,7 @@
 \label{sec:results}
 
 \paragraph{Final Model and Selection Rationale}
-The final selected model (\texttt{horizon\_lr\_adamw\_x4}) preserves the original MiniPLE architecture, modifying only AdamW's learning rate. As shown in \cref{fig:val_ce}, the AdamW $4\times$ configuration outperforms the control model across all 74 checkpoints, reaching \textbf{2.989155} compared to \textbf{3.008139} in the batch-20 verification. In contrast, the Joint $4\times$ configuration ($4\times$ on both AdamW and Muon) performs better in the early stages (up to step 1,500) before falling behind during the cooldown phase. Cross-entropy (CE) improves uniformly, decreasing from $3.219460$ to $3.198796$ (positions $0$--$255$) and from $2.977950$ to \textbf{2.959206} ($-0.018744$~nats, positions $256$--$2,047$). Notably, the \texttt{ablation\_a3\_mha\_kv8} model achieves an even lower CE of $2.984171$. However, we chose not to select it because it introduces $8,847,360$ additional parameters ($+6.04\%$ over the control), making it difficult to distinguish between the effect of optimization and that of increased model capacity.
+The final selected model (\texttt{horizon\_lr\_adamw\_x4}) preserves the original MiniPLE architecture, modifying only AdamW's learning rate. As shown in the figure below, the AdamW $4\times$ configuration outperforms the control model across all 74 checkpoints, reaching \textbf{2.989155} compared to \textbf{3.008139} in the batch-20 verification. In contrast, the Joint $4\times$ configuration ($4\times$ on both AdamW and Muon) performs better in the early stages (up to step 1,500) before falling behind during the cooldown phase. Cross-entropy (CE) improves uniformly, decreasing from $3.219460$ to $3.198796$ (positions $0$--$255$) and from $2.977950$ to \textbf{2.959206} ($-0.018744$~nats, positions $256$--$2,047$). Notably, the \texttt{ablation\_a3\_mha\_kv8} model achieves an even lower CE ($2.984171$). However, we chose not to select it because it introduces $8,847,360$ additional parameters ($+6.04\%$ over the control), making it difficult to distinguish between the effect of optimization and that of increased model capacity.
 
 \begin{figure}[H]
   \centering
@@ -32,6 +32,7 @@ The final selected model (\texttt{horizon\_lr\_adamw\_x4}) preserves the origina
   \end{tabular}
 \end{table}
 
+\newpage
 
 \begin{strip}
   \begin{minipage}[t]{\dimexpr(\textwidth-\columnsep)/2\relax}

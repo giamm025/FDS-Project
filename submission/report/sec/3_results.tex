@@ -43,7 +43,11 @@ The final selected model (\texttt{horizon\_lr\_adamw\_x4}) preserves the origina
   \begin{minipage}[t]{\dimexpr(\textwidth-\columnsep)/2\relax}
     \paragraph{Correctness and Reproducibility}
     All checks pass: 82 unit tests (LR peaks, schedules, resume, Modal flags), \texttt{check\_starter.py}, and \texttt{verify\_artifacts.py} on the three frozen assets.
-    Code snapshot \texttt{ebe22752} and checkpoint \texttt{c223849c} are SHA256-verified, and training reproduces via \texttt{modal\_run.py --action train --adamw-x4}; full hashes and local eval/generation commands appear in \texttt{SHA256SUMS} and \texttt{REPORT.md}.
+    Code snapshot \texttt{ebe22752} and checkpoint \texttt{c223849c} are SHA256-verified, and training reproduces via:
+    \begin{itemize}\raggedright
+      \item Modal: {\footnotesize\texttt{modal run --detach modal\_run.py --action train --adamw-x4}}
+      \item Local: {\footnotesize\texttt{GPU\_ID=0 OUT\_DIR=runs/\allowbreak confirm\_horizon\_adamw\_x4 bash scripts/train.sh --lr 2.4e-3 --muon-lr 8e-4}}
+    \end{itemize}
   \end{minipage}
 
   \vspace{20pt}
